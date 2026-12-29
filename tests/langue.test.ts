@@ -33,5 +33,6 @@ test('hors navigateur, le jeu répond en français', () => { expect(enCours()).t
 test('le héraut a chaque annonce dans les deux langues', () => {
   const m = JSON.parse(lit('public/son/manifeste.json')) as Record<string, { f: string }>, h = Object.keys(m).filter(k => k.startsWith('heraut-')), fr = h.filter(k => !k.startsWith('heraut-en-'))
   expect(fr.length).toBeGreaterThan(15); expect(h.filter(k => k.startsWith('heraut-en-')).sort()).toEqual(fr.map(k => k.replace('heraut-', 'heraut-en-')).sort())
-  for (const k of h) expect(existsSync('public/son/' + m[k].f), k).toBe(true)
+  // Les sons ne sont pas dans le dépôt (docs/SOURCES.md) : sur un clone neuf, il n'y a pas de fichier à chercher. scripts/sons-complets.mjs les exige tous avant une mise en ligne.
+  if (existsSync('public/son/boom.m4a')) for (const k of h) expect(existsSync('public/son/' + m[k].f), k).toBe(true)
 })
