@@ -1,0 +1,259 @@
+{
+"os": [
+{
+"nom": "bassin",
+"parent": null,
+"tete": [
+0,
+0.96,
+0
+],
+"bout": [
+0,
+1.06,
+0.01
+],
+"masse": 17
+},
+{
+"nom": "ventre",
+"parent": "bassin",
+"tete": [
+0,
+1.06,
+0.01
+],
+"bout": [
+0,
+1.22,
+0.015
+],
+"masse": 11
+},
+{
+"nom": "torse",
+"parent": "ventre",
+"tete": [
+0,
+1.22,
+0.015
+],
+"bout": [
+0,
+1.5,
+0.02
+],
+"masse": 27
+},
+{
+"nom": "cou",
+"parent": "torse",
+"tete": [
+0,
+1.5,
+0.02
+],
+"bout": [
+0,
+1.585,
+0
+],
+"masse": 2.5
+},
+{
+"nom": "tete",
+"parent": "cou",
+"tete": [
+0,
+1.585,
+0
+],
+"bout": [
+0,
+1.8,
+0
+],
+"masse": 8
+},
+{
+"nom": "brasD",
+"parent": "torse",
+"tete": [
+0.195,
+1.45,
+0.02
+],
+"bout": [
+0.335,
+1.2,
+0.02
+],
+"masse": 4.2
+},
+{
+"nom": "avantD",
+"parent": "brasD",
+"tete": [
+0.335,
+1.2,
+0.02
+],
+"bout": [
+0.445,
+0.985,
+0.01
+],
+"masse": 3
+},
+{
+"nom": "mainD",
+"parent": "avantD",
+"tete": [
+0.445,
+0.985,
+0.01
+],
+"bout": [
+0.482,
+0.905,
+0
+],
+"masse": 1.2
+},
+{
+"nom": "cuisseD",
+"parent": "bassin",
+"tete": [
+0.105,
+0.93,
+0
+],
+"bout": [
+0.155,
+0.545,
+-0.005
+],
+"masse": 11
+},
+{
+"nom": "tibiaD",
+"parent": "cuisseD",
+"tete": [
+0.155,
+0.545,
+-0.005
+],
+"bout": [
+0.185,
+0.135,
+0.015
+],
+"masse": 6
+},
+{
+"nom": "piedD",
+"parent": "tibiaD",
+"tete": [
+0.185,
+0.135,
+0.015
+],
+"bout": [
+0.2,
+0.03,
+-0.16
+],
+"masse": 2.4
+},
+{
+"nom": "brasG",
+"parent": "torse",
+"tete": [
+-0.195,
+1.45,
+0.02
+],
+"bout": [
+-0.335,
+1.2,
+0.02
+],
+"masse": 4.2
+},
+{
+"nom": "avantG",
+"parent": "brasG",
+"tete": [
+-0.335,
+1.2,
+0.02
+],
+"bout": [
+-0.445,
+0.985,
+0.01
+],
+"masse": 3
+},
+{
+"nom": "mainG",
+"parent": "avantG",
+"tete": [
+-0.445,
+0.985,
+0.01
+],
+"bout": [
+-0.482,
+0.905,
+0
+],
+"masse": 1.2
+},
+{
+"nom": "cuisseG",
+"parent": "bassin",
+"tete": [
+-0.105,
+0.93,
+0
+],
+"bout": [
+-0.155,
+0.545,
+-0.005
+],
+"masse": 11
+},
+{
+"nom": "tibiaG",
+"parent": "cuisseG",
+"tete": [
+-0.155,
+0.545,
+-0.005
+],
+"bout": [
+-0.185,
+0.135,
+0.015
+],
+"masse": 6
+},
+{
+"nom": "piedG",
+"parent": "tibiaG",
+"tete": [
+-0.185,
+0.135,
+0.015
+],
+"bout": [
+-0.2,
+0.03,
+-0.16
+],
+"masse": 2.4
+}
+]
+}

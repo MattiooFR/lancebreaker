@@ -1,0 +1,23 @@
+node_modules
+dist
+captures
+.wrangler
+.env
+.dev.vars
+.DS_Store
+*.log
+__pycache__/
+# Les sons ne sont pas dans le dépôt : leur licence interdit de les diffuser en fichiers séparés (docs/SOURCES.md).
+# En développement, ils viennent du jeu en ligne.
+public/son/*.m4a
+assets-src/son/
+# Fichiers bruts des modèles, du décor et des images, trop lourds pour le dépôt
+assets-src/brut/
+assets-src/prepare/
+assets-src/ref/
+assets-src/decor/ciels/
+assets-src/decor/polyhaven/
+assets-src/decor/foule/
+assets-src/decor/lointain/
+assets-src/decor/tissus/
+assets-src/decor/*.exr

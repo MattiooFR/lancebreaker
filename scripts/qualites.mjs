@@ -1,0 +1,14 @@
+// Joue le début d'une charge dans chaque qualité, en écran Retina : node scripts/qualites.mjs dossier [cinema,haute,fluide] ; L=1512 H=982 pour l’écran du MacBook
+import { chromium } from './navigateur.mjs'; import { mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
+const D = process.argv[2] ?? '/tmp/qualites', Q = (process.argv[3] ?? 'cinema,haute,fluide').split(','), V = '/tmp/brise-photo.verrou'; mkdirSync(D, { recursive: true })
+const vif = p => { try { process.kill(p, 0); return true } catch { return false } }; for (; ;) { try { mkdirSync(V); writeFileSync(V + '/pid', String(process.pid)); break } catch { let p = 0; try { p = +readFileSync(V + '/pid', 'utf8') } catch { } if (p && !vif(p)) rmSync(V, { recursive: true, force: true }); else await new Promise(r => setTimeout(r, 400)) } }
+process.on('exit', () => rmSync(V, { recursive: true, force: true }))
+for (const q of Q) {
+  const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ viewport: { width: +(process.env.L ?? 1280), height: +(process.env.H ?? 800) }, deviceScaleFactor: 2 }), E = new Set()
+  p.on('console', m => { if (/error|warning/.test(m.type()) && !/powerPreference|404/.test(m.text())) E.add(m.text().slice(0, 300)) }); p.on('pageerror', e => E.add('PAGE ' + (e.stack ?? e).slice(0, 400)))
+  const t0 = Date.now(); await p.goto(`http://localhost:3150/index.html?qualite=${q}&graine=5`); await p.waitForFunction('window.jeu && window.essai && !document.querySelector(".voile")', null, { timeout: 60000 }).catch(() => { console.log(q, 'PAS CHARGÉ', [...E].join('\n')); process.exit(1) }); const charge = (Date.now() - t0) / 1000
+  await p.evaluate('window.essai.nouvelle()'); await p.waitForTimeout(700); await p.keyboard.press('Space'); await p.waitForTimeout(300); await p.keyboard.down('Space'); await p.waitForTimeout(2200)
+  const m = await p.evaluate(() => new Promise(f => { const L = []; let a = performance.now(); const n = t => { const c = performance.now(); L.push(c - a); a = c; L.length < 60 ? requestAnimationFrame(n) : f(L.slice(5).sort((x, y) => x - y)) }; requestAnimationFrame(n) }))
+  const px = await p.evaluate(() => { const c = document.querySelector('canvas'), t = jeu.im.passe.renderTarget; return `écran ${c.width}x${c.height}, scène ${t.width}x${t.height}` }), e = await p.evaluate(() => window.essai.etat().phase === 'course'), ech = await p.evaluate(() => window.jeu.echelle)
+  await p.screenshot({ path: `${D}/${q}.png` }); await p.keyboard.up('Space'); console.log(q, px, 'part', ech.toFixed(2), 'chargé en', charge.toFixed(1), 's ; image médiane', m[m.length >> 1].toFixed(1), 'ms, pire dixième', m[Math.floor(m.length * .9)].toFixed(1), 'ms', e ? 'en course' : 'HORS COURSE', [...E].slice(0, 3).join(' | ') || 'console propre'); await b.close()
+}

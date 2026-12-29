@@ -1,0 +1,5 @@
+import loadMujoco from '@mujoco/mujoco'
+import { Joute } from '../src/sim/joute'
+import { Pilote } from '../src/jeu/ia'
+const mj = await loadMujoco(); for (const g of [11, 12, 13]) { const j = new Joute(mj as any, [{ espece: 'cheval', taille: 1, lance: 'guerre', poids: 1 }, { espece: 'poney', taille: 1.05, lance: 'courtoisie', poids: 1 }], g, 44), [A, B] = j.cotes, c = { adresse: .9, nerfs: .9, cible: [0, 1, 1] as [number, number, number], fougue: 1, garde: 0 }, P = [new Pilote(c, 5), new Pilote(c, 6)]; let der = 0
+  for (let i = 0; i < 900; i++) { P[0].maj(j, A, B, i > 20); P[1].maj(j, B, A, i > 20); j.avance(1 / 60); if (process.env.FIX) for (const x of [A, B]) if (x.etat !== 'selle') { const m = j.m as any; for (const b of [...x.corps, x.ecu]) { m.body_contype[b] = 2; m.body_conaffinity[b] = 7 } } const k = [A, B].find(x => x.etat !== 'selle'); if (k && j.t - der > .25) { der = j.t; console.log(g, j.t.toFixed(2), 'AB'[k.i], k.etat, 'traine', k.traine, 'bassin', j.P(k.corps[0]).map(x => x.toFixed(2)).join(' '), 'torse', j.P(k.corps[2]).map(x => x.toFixed(2)).join(' '), 'monture z', j.P(k.tronc)[2].toFixed(1)) } } j.libere() }

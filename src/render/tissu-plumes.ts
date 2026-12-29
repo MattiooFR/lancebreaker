@@ -1,0 +1,71 @@
+// Plumes : plumes d'autruche (rachis et barbes duveteuses une à une), plumes d'ailes (vannes rayées et fendues), et le souffle d'air qui les agite.
+import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Mesh, MeshPhysicalNodeMaterial, Vector3 } from 'three/webgpu'
+import { clamp, lerp, smooth, tirage, type V3 } from '../sim/math'
+import { U } from './arene/etat'
+import { T } from './matieres'
+import { teinture } from './tissu-matiere'
+const { vec3, vec4, float, attribute, mix, smoothstep, abs, sin, fract, max, min, step, floor, fwidth, length } = T
+type N = any
+/** air ressenti par un objet porté (vent + vitesse), dans son repère ; mis à jour tout seul à chaque image par le dessin */
+export class Souffle {
+  air = T.uniform(new Vector3(0, 0, .6)); airAv = T.uniform(new Vector3(0, 0, .6)); tps = T.uniform(0); tpsAv = T.uniform(0); private p = new Vector3(); private v = new Vector3(); private a = new Vector3(); private m = new Matrix4(); private image = -1; private vu = false; private horloge = 0; private tDecor = 0
+  porte(e: Mesh) { e.onBeforeRender = (r: any) => this.suit(e, r.info.frame); return e }
+  private suit(e: Mesh, image: number) {
+    if (image === this.image) return; this.image = image; const M = e.matrixWorld, h = performance.now() / 1000, decor = U.temps.value !== this.tDecor, dt = decor ? U.temps.value - this.tDecor : 0; this.tDecor = U.temps.value; const x = M.elements[12], y = M.elements[13], z = M.elements[14], pas = dt > 0 && dt < .2 ? dt : Math.min(.05, h - this.horloge); this.horloge = h
+    if (this.vu && dt > 1e-4 && dt < .2) { this.a.set((x - this.p.x) / dt, (y - this.p.y) / dt, (z - this.p.z) / dt); if (this.a.lengthSq() < 900) this.v.lerp(this.a, Math.min(1, dt * 14)) } this.p.set(x, y, z); this.vu = true
+    const k = U.force.value * 1.6; this.a.set(U.vent.value.x * k - this.v.x, -this.v.y * .6, U.vent.value.y * k - this.v.z); this.m.copy(M).invert(); const w = this.m.elements, a = this.a, L = Math.min(1, 13 / Math.max(.01, a.length())); const P = 9; this.airAv.value.copy(this.air.value); /* le poids aussi : tête penchée ou à terre, tout retombe vers le sol */ this.air.value.set((w[0] * a.x + w[4] * a.y + w[8] * a.z) * L - w[4] * P, (w[1] * a.x + w[5] * a.y + w[9] * a.z) * L + (1 - w[5]) * P, (w[2] * a.x + w[6] * a.y + w[10] * a.z) * L - w[6] * P)
+    this.tpsAv.value = this.tps.value; this.tps.value += clamp(pas, 0, .05)
+  }
+  /** branche un déplacement f(position, air, temps) sur la matière, image précédente comprise */
+  anime(m: MeshPhysicalNodeMaterial, f: (p: N, air: N, t: N) => N) { (m as any).positionNode = T.Fn(() => { const p = T.positionGeometry; T.positionPrevious.assign(p.add(f(p, this.airAv, this.tpsAv))); return p.add(f(p, this.air, this.tps)) })(); return m }
+}
+export interface Brin { base: V3; /** azimut : 0 = vers l'arrière, + = vers la droite */ tour: number; /** angle de départ depuis la verticale */ pente: number; /** courbure totale */ courbe: number; L: number; larg: number; c: string; graine: number; vrille?: number }
+/** Un bouquet de plumes d'autruche en une seule maille */
+export function plumesAutruche(l: Brin[], air: Souffle, dense = 1): Mesh {
+  const P: number[] = [], Nn: number[] = [], A: number[] = [], C: number[] = [], B: number[] = [], ix: number[] = [], pt = (p: V3, n: V3, a: number[], c: number[], b: number[]) => { P.push(...p); Nn.push(...n); A.push(...a); C.push(...c); B.push(...b); return P.length / 3 - 1 }
+  for (const b of l) {
+    const r = tirage(b.graine * 97 + 13), cb = teinture(b.c), S = 26, ct = Math.cos(b.tour), st = Math.sin(b.tour), ax: V3[] = [[...b.base]], dir: V3[] = [], coup: V3[] = [], late: V3 = [ct, 0, -st]
+    for (let i = 0; i <= S; i++) { const t = i / S, f = b.pente + b.courbe * t ** 1.55, d: V3 = [Math.sin(f) * st, Math.cos(f), Math.sin(f) * ct]; dir.push(d); coup.push([-Math.cos(f) * st, Math.sin(f), -Math.cos(f) * ct]); if (i < S) { const q = ax[i]; ax.push([q[0] + d[0] * b.L / S, q[1] + d[1] * b.L / S, q[2] + d[2] * b.L / S]) } }
+    const en = (t: number) => { const f = clamp(t, 0, .9999) * S, i = Math.floor(f), k = f - i, m = (a: V3[]): V3 => [lerp(a[i][0], a[i + 1][0], k), lerp(a[i][1], a[i + 1][1], k), lerp(a[i][2], a[i + 1][2], k)]; return { p: m(ax), d: m(dir), h: m(coup) } }
+    // rachis : tige à cinq pans, ivoire à la base, fine et teinte au bout
+    let av = -1; for (let i = 0; i <= S; i++) { const t = i / S, e = en(t), R = lerp(.0027, .0005, t ** .7), a0 = P.length / 3; for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283, n: V3 = [late[0] * Math.cos(a) + e.h[0] * Math.sin(a), late[1] * Math.cos(a) + e.h[1] * Math.sin(a), late[2] * Math.cos(a) + e.h[2] * Math.sin(a)]; pt([e.p[0] + n[0] * R, e.p[1] + n[1] * R, e.p[2] + n[2] * R], n, [t, 0, r(), 2], [lerp(.62, cb[0], smooth(.1, .6, t)), lerp(.55, cb[1], smooth(.1, .6, t)), lerp(.42, cb[2], smooth(.1, .6, t))], [0, 0, 0, 0]) } if (av >= 0) for (let k = 0; k < 5; k++) { const q = (k + 1) % 5; ix.push(av + k, av + q, a0 + k, a0 + k, av + q, a0 + q) } av = a0 }
+    // barbes : rubans duveteux qui partent à 45 degrés, s'ouvrent, puis retombent
+    const nb = Math.round(165 * dense * b.L / .5); for (const sg of [-1, 1]) for (let i = 0; i < nb; i++) {
+      const t = .07 + .93 * ((i + r() * .9) / nb) ** .92, e = en(t), prof = Math.sin(Math.PI * clamp(t * .80 + .13, 0, 1)) ** .7 * (t > .9 ? lerp(1, .72, (t - .9) / .1) : 1), lo = b.larg * prof * (.78 + r() * .42), ouv = lerp(1.15, .55, t) + (r() - .5) * .28, tor = (r() - .5) * 1.1, phase = r(), ton = .82 + r() * .34, seg = 5, W = .0040 + r() * .0022, rl = (r() - .5) * 2.4
+      const la: V3 = [sg * late[0] * Math.cos(tor) + e.h[0] * Math.sin(tor), sg * late[1] * Math.cos(tor) + e.h[1] * Math.sin(tor), sg * late[2] * Math.cos(tor) + e.h[2] * Math.sin(tor)]; let p: V3 = [...e.p], a0 = -1; const ret = .9 + r() * 1.5
+      for (let s = 0; s <= seg; s++) {
+        const u = s / seg, o = ouv + u * .55, co = Math.cos(o), si = Math.sin(o); let d: V3 = [e.d[0] * co + la[0] * si, e.d[1] * co + la[1] * si - u * u * ret * .75, e.d[2] * co + la[2] * si]; const ld = Math.hypot(...d); d = [d[0] / ld, d[1] / ld, d[2] / ld]
+        if (s) { p = [p[0] + d[0] * lo / seg, p[1] + d[1] * lo / seg, p[2] + d[2] * lo / seg] } // le ruban tourne sur lui-même : du duvet vu de partout
+        const cx: V3 = [d[1] * la[2] - d[2] * la[1], d[2] * la[0] - d[0] * la[2], d[0] * la[1] - d[1] * la[0]], lc = Math.hypot(...cx) || 1, dx: V3 = [cx[1] * d[2] - cx[2] * d[1], cx[2] * d[0] - cx[0] * d[2], cx[0] * d[1] - cx[1] * d[0]], an = rl + u * 1.6, w: V3 = [0, 1, 2].map(k => (cx[k] * Math.cos(an) + dx[k] * Math.sin(an)) / lc) as V3, R = W * Math.sin(Math.PI * clamp(u * .72 + .24, 0, 1)) ** .8, n: V3 = [e.h[0] * .75 + la[0] * .45 * (u + .2) + w[0] * .28, e.h[1] * .75 + la[1] * .45 * (u + .2) + w[1] * .28 + .12, e.h[2] * .75 + la[2] * .45 * (u + .2) + w[2] * .28], ln = Math.hypot(...n), nn: V3 = [n[0] / ln, n[1] / ln, n[2] / ln], c = cb.map(x => x * ton)
+        const i0 = pt([p[0] - w[0] * R, p[1] - w[1] * R, p[2] - w[2] * R], nn, [t, u, phase, 0], c, [-1, u * lo, R, lo]); pt([p[0] + w[0] * R, p[1] + w[1] * R, p[2] + w[2] * R], nn, [t, u, phase, 0], c, [1, u * lo, R, lo]); if (a0 >= 0) ix.push(a0, a0 + 1, i0, i0, a0 + 1, i0 + 1); a0 = i0
+      } }
+  }
+  const g = new BufferGeometry(); for (const [n, v, k] of [['position', P, 3], ['normal', Nn, 3], ['pl', A, 4], ['teint', C, 3], ['brin', B, 4]] as [string, number[], number][]) g.setAttribute(n, new BufferAttribute(new Float32Array(v), k)); g.setIndex(ix)
+  const m = new MeshPhysicalNodeMaterial({ side: DoubleSide, alphaTest: .5 }), pl = attribute('pl', 'vec4'), te = attribute('teint', 'vec3'), br = attribute('brin', 'vec4'), tige = step(1, pl.w)
+  // barbules : poils très fins inclinés sur le ruban, qui se fondent en densité avec la distance
+  const x = br.x, y = br.y, q = y.sub(abs(x).mul(br.z).mul(1.1)).div(.00062), l0 = fwidth(q), poil = smoothstep(.50, .30, abs(fract(q.add(pl.z.mul(7))).sub(.5)).mul(1.35)), brume = smoothstep(.35, 1.1, l0), coeur = smoothstep(.10, .05, abs(x)), bout = smoothstep(1, .55, abs(x)), dens = mix(poil.mul(bout), bout.mul(.58), brume)
+  const grain = T.interleavedGradientNoise(T.screenCoordinate.xy.add(T.time.mul(53).fract().mul(37))).mul(.84).add(.08); m.opacityNode = max(tige, step(grain, max(coeur.mul(smoothstep(1.05, .6, pl.y)), dens.mul(1.3).mul(smoothstep(1.04, .60, pl.y).mul(.72).add(.28))))); const occ = mix(.34, 1.06, smoothstep(0, .75, pl.y)); m.colorNode = te.mul(mix(occ.mul(mix(.86, 1.14, poil.mul(brume.oneMinus()))), 1, tige)); m.roughness = .82; m.specularIntensity = .22; m.sheenNode = te.mul(.35); m.sheenRoughness = .55; m.aoNode = mix(occ.clamp(.3, 1), 1, tige)
+  m.normalNode = T.transformNormalToView(attribute('normal', 'vec3')).normalize()
+  // la lumière du soleil traverse le duvet
+  const base = (m as any).setupLightingModel.bind(m); (m as any).setupLightingModel = (...a: unknown[]) => { const lm = base(...a), d = lm.direct.bind(lm); lm.direct = (o: any, b: any) => { const dos = T.dot(T.normalView, o.lightDirection).negate(); o.reflectedLight.directDiffuse.addAssign(te.mul(te.add(.10)).mul(o.lightColor).mul(smoothstep(-.35, .8, dos)).mul(.20)); d(o, b) }; return lm }
+  air.anime(m, (_p, a, t) => { const w = length(a), k = pl.x.mul(pl.x), v = a.mul(k).mul(b2(w)), ph = pl.z.mul(6.283), sw = sin(t.mul(7.3).add(pl.x.mul(4))).mul(.6).add(sin(t.mul(12.7).add(pl.x.mul(7)).add(1.3)).mul(.4)), fr = sin(t.mul(31).add(ph)).mul(.6).add(sin(t.mul(47).add(ph.mul(2.7)).add(pl.x.mul(20))).mul(.4)), am = w.mul(.10).add(.25).min(1); return v.add(vec3(sw.mul(.012), float(0).sub(length(v).mul(length(v)).mul(1.2)), sw.mul(.007)).mul(k).mul(am.mul(1.6))).add(vec3(fr.mul(.0034), fr.mul(.0024).sub(.001), sin(t.mul(37).add(ph)).mul(.0034)).mul(pl.y.mul(pl.y)).mul(am)).mul(tige.mul(pl.y).oneMinus()) })
+  const e = air.porte(new Mesh(g, m)); e.castShadow = e.receiveShadow = true; e.frustumCulled = false; return e
+}
+/** flexion d'une plume selon la force de l'air : vite tendue, jamais couchée */
+const b2 = (w: N) => float(.030).div(w.mul(.10).add(1))
+
+export interface Vanne { /** pied de la plume */ p: V3; /** sens du rachis */ d: V3; /** normale à la vanne */ n: V3; L: number; l: number; c: string; c2: string; /** bombé et arc */ arc: number; graine: number; /** 0 rémige, 1 couverture */ genre: number }
+/** Plumes d'ailes : vannes cintrées, rachis en relief, barbes visibles, fentes et bout arrondi */
+export function plumesAile(l: Vanne[], air: Souffle): Mesh {
+  const P: number[] = [], Nn: number[] = [], F: number[] = [], C: number[] = [], C2: number[] = [], D: number[] = [], ix: number[] = [], S = 12, K = 6
+  for (const v of l) { const r = tirage(v.graine * 31 + 5), a = r(), c = teinture(v.c), c2 = teinture(v.c2), x: V3 = [v.d[1] * v.n[2] - v.d[2] * v.n[1], v.d[2] * v.n[0] - v.d[0] * v.n[2], v.d[0] * v.n[1] - v.d[1] * v.n[0]], b = P.length / 3; for (let i = 0; i <= S; i++) for (let k = 0; k <= K; k++) { const t = i / S, u = k / K * 2 - 1, z = -v.arc * v.L * t * t - .10 * v.l * u * u + (1 - Math.abs(u)) * .0012, n0 = 2 * v.arc * t, nu = .20 * u; for (let q = 0; q < 3; q++) { P.push(v.p[q] + v.d[q] * v.L * t + x[q] * u * v.l / 2 + v.n[q] * z); Nn.push(v.n[q] + v.d[q] * n0 + x[q] * nu) } F.push(u, t, a, v.genre); C.push(...c); C2.push(...c2); D.push(v.L, v.l); if (i && k) { const w = K + 1, o = b + i * w + k; ix.push(o - w - 1, o - 1, o - w, o - w, o - 1, o) } } }
+  const g = new BufferGeometry(); for (const [n, v, k] of [['position', P, 3], ['normal', Nn, 3], ['fe', F, 4], ['teint', C, 3], ['teint2', C2, 3], ['dim', D, 2]] as [string, number[], number][]) g.setAttribute(n, new BufferAttribute(new Float32Array(v), k)); g.setIndex(ix)
+  const m = new MeshPhysicalNodeMaterial({ side: DoubleSide, alphaTest: .5 }), fe = attribute('fe', 'vec4'), dim = attribute('dim', 'vec2'), u = fe.x, t = fe.y, ax = abs(u), au = u.mul(dim.y).mul(.5), h = t.mul(dim.x), cote = step(0, u), barbe = h.sub(abs(au).mul(.95)), gn = fe.w
+  const prof = mix(smoothstep(-.02, .22, t).mul(.30).add(.70), smoothstep(-.05, .25, t).mul(.2).add(.8), gn), bt = float(1).sub(t), rb = mix(.34, .42, gn), arr = T.sqrt(max(float(1).sub(max(rb.sub(bt), 0).div(rb).pow(2)), 0)), nF = barbe.div(.0115), iF = floor(nF.add(fe.z.mul(31))), hF = fract(sin(iF.mul(127.1).add(fe.z.mul(311.7)).add(cote.mul(74.7))).mul(43758.5)), fente = step(hF, mix(.17, .10, gn)).mul(smoothstep(mix(.40, .55, hF.mul(5)), .98, ax)).mul(.085), dansF = step(fente, float(.5).sub(abs(fract(nF.add(fe.z.mul(31))).sub(.5)))), bordN = sin(barbe.mul(2600)).mul(.012)
+  m.opacityNode = step(ax, prof.mul(arr).add(bordN)).mul(max(dansF, step(ax, .35)))
+  const strie = sin(barbe.mul(6283 / .9)), lf = fwidth(barbe).mul(1000 / .9), net = smoothstep(.7, .25, lf), ra = smoothstep(.0019, .0009, abs(au).sub(T.mix(.0009, -.0004, t))), te = attribute('teint', 'vec3'), t2 = attribute('teint2', 'vec3'), bande = smoothstep(.70, .82, t.add(ax.mul(.10)).add(sin(barbe.mul(900)).mul(.012))), larg = T.mx_noise_float(vec3(barbe.mul(260), fe.z.mul(50), cote)).mul(.5).add(.5)
+  const c = mix(te, t2, bande.mul(mix(1, .85, gn))).mul(mix(.72, 1.16, larg)).mul(strie.mul(net).mul(.13).add(1)).mul(smoothstep(-.12, .40, t).mul(.62).add(.38)); m.colorNode = mix(c, vec3(.46, .38, .26), ra); m.roughnessNode = mix(mix(.58, .44, larg), .35, ra); m.specularIntensity = .4; m.sheenNode = te.mul(.25); m.sheenRoughness = .5
+  const R = T.transformNormalToView(attribute('normal', 'vec3')).normalize().mul(T.faceDirection), px = T.dFdx(T.positionView), py = T.dFdy(T.positionView), hh = strie.mul(net).mul(.00006).add(ra.mul(.0007)), g1 = px.mul(T.dFdx(hh)).add(py.mul(T.dFdy(hh))).div(max(T.dot(px, px).add(T.dot(py, py)).mul(.5), 1e-12)); m.normalNode = R.sub(g1.mul(T.min(1, float(.9).div(max(length(g1), 1e-5))))).normalize(); void min; void vec4
+  air.anime(m, (_p, a, tp) => { const w = length(a).mul(.08).add(.12).min(1), ph = fe.z.mul(6.283), k = t.mul(t).mul(dim.x); return a.mul(k).mul(.010).add(vec3(sin(tp.mul(17).add(ph)), sin(tp.mul(13).add(ph)).mul(.3), sin(tp.mul(21).add(ph.mul(2)))).mul(k).mul(w).mul(.045)) })
+  const e = air.porte(new Mesh(g, m)); e.castShadow = e.receiveShadow = true; e.frustumCulled = false; return e
+}

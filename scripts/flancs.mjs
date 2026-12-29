@@ -1,0 +1,24 @@
+// Relève la forme du tronc sur les modèles d'origine (assets-src/anciens-modeles) et l'écrit pour la physique. Les modèles affichés (public/pelage) en gardent la silhouette.
+// node scripts/flancs.mjs
+import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+const R = fileURLToPath(new URL('..', import.meta.url)); await MeshoptDecoder.ready
+/** sommets en mètres, dans la pose de repos, triangles, os et poids */
+export function modele(nom, tetes) {
+  const b = fs.readFileSync(R + 'assets-src/anciens-modeles/' + nom + '.glb'), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n)), bin = b.subarray(28 + n), type = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }, lire = { 5120: ['getInt8', 1, 127], 5121: ['getUint8', 1, 255], 5122: ['getInt16', 2, 32767], 5123: ['getUint16', 2, 65535], 5125: ['getUint32', 4, 1], 5126: ['getFloat32', 4, 1] }
+  const acc = i => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], x = v.extensions?.EXT_meshopt_compression, nc = type[a.type], [f, sz, max] = lire[a.componentType], pas = x?.byteStride ?? v.byteStride ?? nc * sz, at = x?.byteOffset ?? v.byteOffset ?? 0, src = new Uint8Array(bin.subarray(at, at + (x ?? v).byteLength)); let d = src; if (x) { d = new Uint8Array(x.count * pas); MeshoptDecoder.decodeGltfBuffer(d, x.count, pas, src, x.mode, x.filter) } const dv = new DataView(d.buffer, d.byteOffset + (a.byteOffset ?? 0)), o = new Float64Array(a.count * nc); for (let i = 0; i < a.count; i++) for (let k = 0; k < nc; k++) { const q = dv[f](i * pas + k * sz, true); o[i * nc + k] = a.normalized ? Math.max(-1, q / max) : q } return o }
+  const nd = j.nodes.find(x => x.mesh !== undefined), pr = j.meshes[nd.mesh].primitives[0], P = acc(pr.attributes.POSITION), sk = j.skins[nd.skin], M = acc(sk.inverseBindMatrices), os = sk.joints.map(i => j.nodes[i].name), h = tetes[os[0]], V = new Float64Array(P.length); for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) V[i + k] = M[k] * P[i] + M[4 + k] * P[i + 1] + M[8 + k] * P[i + 2] + M[12 + k] + h[k]
+  return { V, I: acc(pr.indices), J: acc(pr.attributes.JOINTS_0), W: acc(pr.attributes.WEIGHTS_0), os }
+}
+export const HAUT = .25, PY = .025, NY = 41, AVANT = -.60, PZ = .05, NZ = 21
+/** demi-largeur du tronc, ligne par ligne : depuis le siège, y descend de HAUT par pas de PY, z recule de AVANT par pas de PZ */
+export function releve(d, e) {
+  const { V, I } = modele(e, Object.fromEntries(d.os.map(o => [o.nom, o.tete]))), S = d.siege, L = []
+  for (let c = 0; c < NZ; c++) { const z = S[2] + AVANT + c * PZ, l = new Float64Array(NY); for (let t = 0; t < I.length; t += 3) { const q = []; for (let k = 0; k < 3; k++) { const a = I[t + k] * 3, b = I[t + (k + 1) % 3] * 3; if ((V[a + 2] - z) * (V[b + 2] - z) < 0) { const u = (z - V[a + 2]) / (V[b + 2] - V[a + 2]); q.push(V[a] + (V[b] - V[a]) * u, V[a + 1] + (V[b + 1] - V[a + 1]) * u) } } if (q.length < 4) continue
+    for (let r = 0; r < NY; r++) { const y = S[1] + HAUT - r * PY; if ((q[1] - y) * (q[3] - y) <= 0 && q[1] !== q[3]) l[r] = Math.max(l[r], Math.abs(q[0] + (q[2] - q[0]) * (y - q[1]) / (q[3] - q[1]))) } } L.push([...l].map(x => +x.toFixed(3))) } return L
+}
+/** trois gélules couchées qui épousent ce relevé : [hauteur de l'axe, rayon, début, fin], de l'avant à l'arrière, comptées depuis le siège */
+export function gelules(L) {
+  const large = (g, y, z) => { const dz = z < g[2] ? g[2] - z : z > g[3] ? z - g[3] : 0, r2 = g[1] ** 2 - dz ** 2 - (y - g[0]) ** 2; return r2 > 0 ? Math.sqrt(r2) : 0 }, note = g => { let s = 0; for (let c = 4; c < 17; c++) { const z = AVANT + c * PZ; for (let r = 8; r < 32; r++) { const y = HAUT - r * PY, v = L[c][r]; if (!v) continue; const w = Math.max(...g.map(q => large(q, y, z))), e = w - v; s += e > 0 ? 3 * e * e : e * e } } return s }
+  let x = [[-.25, .28, -.45, -.30], [-.27, .28, -.25, -.05], [-.34, .34, .08, .45]], m = note(x), a = 1; const h = () => (a = (a * 16807) % 2147483647) / 2147483647 - .5; for (let i = 0; i < 90000; i++) { const p = .12 * (1 - i / 90000) + .002, y = x.map(g => g.map(v => v + (h() + h()) * p * (h() > .1 ? 1 : 0))); for (const g of y) if (g[3] < g[2]) g[3] = g[2]; const n = note(y); if (n < m) { m = n; x = y } } return { g: x.map(g => g.map(v => +v.toFixed(3))), ecart: Math.sqrt(m / 300) }
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const D = JSON.parse(fs.readFileSync(R + 'src/donnees/montures.json')), O = { haut: HAUT, py: PY, avant: AVANT, pz: PZ, especes: {} }; for (const e of Object.keys(D)) { const l = releve(D[e], e), k = gelules(l); O.especes[e] = { gelules: k.g, large: l }; console.log(e, 'gélules', JSON.stringify(k.g), 'écart moyen (cm)', (k.ecart * 100).toFixed(1)) } fs.writeFileSync(R + 'src/sim/flancs.json', JSON.stringify(O).replace(/\],\[/g, '],\n[') + '\n') }

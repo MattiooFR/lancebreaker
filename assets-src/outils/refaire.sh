@@ -1,0 +1,3 @@
+#!/bin/sh
+# refait les montures données : champs de peau, réduction, relief. refaire.sh cheval poney …
+cd "$(dirname "$0")"; for n in "$@"; do case $n in poney) t=95000;; *) t=110000;; esac; nice python3 montures.py $n | cut -c1-160 && nice node alleger-monture.mjs $n:$t | grep triangles && nice python3 detail_monture.py $n || exit 1; done

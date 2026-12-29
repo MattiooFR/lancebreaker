@@ -1,0 +1,15 @@
+name: Bug
+description: Something is broken / Quelque chose ne marche pas
+labels: [bug]
+body:
+  - type: textarea
+    id: bug
+    attributes: { label: "What happened? / Que s'est-il passé ?", description: "What you did, what you saw, what you expected. A screenshot helps." }
+    validations: { required: true }
+  - type: input
+    id: machine
+    attributes: { label: "Browser and computer / Navigateur et ordinateur", placeholder: "Chrome 150, Windows 11, RTX 4060" }
+    validations: { required: true }
+  - type: dropdown
+    id: mode
+    attributes: { label: "Where? / Où ?", options: ["Solo", "Online duel / Duel en ligne", "Workshop / Atelier", "Development / Développement"] }

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brise-lance · essai des sons</title><link rel="icon" href="data:,">
+<style>
+  :root{color-scheme:dark} body{margin:0;background:#15120e;color:#e9dfcc;font:15px/1.45 ui-serif,Georgia,serif}
+  main{max-width:1060px;margin:auto;padding:22px 18px 80px} h1{font-size:24px;margin:0 0 4px} h2{font-size:16px;margin:26px 0 8px;color:#d3a94f}
+  p{margin:4px 0;color:#b7ab94} .g{display:flex;flex-wrap:wrap;gap:7px}
+  button{font:inherit;color:inherit;background:#2a231a;border:1px solid #4d4030;border-radius:6px;padding:7px 12px;cursor:pointer;min-height:38px}
+  button:hover{background:#3a3023} button.on{background:#7a2f1f;border-color:#b3543b} .gros button{padding:11px 16px;font-size:16px}
+  .r{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 22px} label{display:block;color:#b7ab94} input{width:100%}
+  #etat{position:sticky;top:0;background:#15120eee;padding:8px 0;color:#8fbf86;min-height:22px}
+</style>
+</head>
+<body><main>
+<h1>Essai des sons</h1><p>Au casque de préférence. Un scénario s'arrête tout seul, ou en recliquant dessus.</p>
+<div id="etat">Cliquer n'importe où pour démarrer le son.</div>
+<h2>Scénarios</h2><div class="g gros" id="scenarios"></div>
+<h2>Réglages</h2><div class="r" id="reglages"></div>
+<div id="familles"></div>
+</main><script type="module" src="/src/essais/son.ts"></script></body></html>

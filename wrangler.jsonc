@@ -1,0 +1,11 @@
+{
+  // Brise-lance en ligne : les fichiers du jeu, et un salon par duel.
+  "name": "brise-lance",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/ws/*"] },
+  "durable_objects": { "bindings": [{ "name": "SALON", "class_name": "Salon" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Salon"] }]
+}
