@@ -1,7 +1,7 @@
 # Sources et licences des fichiers
 
 - Montures, armures et casques (public/modeles) : 29 images de référence faites avec GPT Image 2.6, mises en volume par Hunyuan3D 3.1 via Higgsfield (images et fichiers bruts non fournis), puis squelettes, relief et matières calculés ici ; aucune photo de personne réelle
-- Sons, musique et voix du héraut (public/son) : ElevenLabs. **Absents du dépôt** : leurs conditions interdisent de diffuser les fichiers séparément du jeu. Seul `manifeste.json` (noms et découpe) est ici
+- Sons, musique et voix du héraut (public/son) : ElevenLabs. **Absents du dépôt** : leurs conditions interdisent de diffuser les fichiers séparément du jeu. Chacun fait les siens : docs/SONS.md
 - Décor (ciels, matières, tonneau, seau, panier) : Poly Haven, CC0 ; spectateurs, château, arbres, collines, héraldique : images générées avec GPT Image 2.6. Détail dans assets-src/decor/SOURCES.md
 - Étoffes (public/etoffes : trame, satin, galon, damas, froissé, taches, douze meubles brodés) : calculées par un script maison à partir de public/decor/heraldique.webp, aucune source extérieure
 - Harnais (public/harnais : cuir, laine) : Poly Haven, CC0 (brown_leather, leather_red_02, fabric_leather_02, caban) ; acier brossé et frise gravée calculés par un script maison, aucune source extérieure

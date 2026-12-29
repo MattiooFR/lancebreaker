@@ -39,7 +39,7 @@ File names, functions and comments are in French. You can write yours in English
 
 ## Sounds
 
-The game's sounds are not in this repository, because their license forbids sharing them as separate files. With `npm run dev`, they are played from the online game. New sounds are welcome if you recorded them or if they are CC0: see `src/audio/README.md`.
+The sounds of the online game are not in this repository: I'm not allowed to share them. The game is silent until you make your own, see [docs/SONS.md](docs/SONS.md). Sounds you recorded yourself, or CC0 ones, are very welcome in a pull request.
 
 ## License of your contributions
 
@@ -66,6 +66,6 @@ Les mêmes contrôles tournent sur chaque PR. Un changement fusionné n'est pas 
 - **Duel en ligne.** L'ordinateur d'un des joueurs calcule le combat et l'envoie à l'autre. Toute nouveauté dans un combat doit passer par `src/net/format.ts`, sinon le second joueur ne la voit pas.
 - **Les fichiers ajoutés sont à vous ou sous CC0**, avec leur source dans `docs/SOURCES.md`. Dites-le si un outil d'IA les a faits. Rien qui vienne d'un autre jeu ou d'un film.
 - **Nouveau paquet npm** : demandez d'abord dans le ticket.
-- **Sons** : ceux du jeu ne sont pas dans le dépôt, leur licence interdit de les partager en fichiers séparés. Avec `npm run dev`, ils viennent du jeu en ligne.
+- **Sons** : je n'ai pas le droit de partager ceux du jeu en ligne. Le jeu est muet tant que vous n'avez pas fait les vôtres, voir [docs/SONS.md](docs/SONS.md). Les sons enregistrés par vous ou sous CC0 sont les bienvenus en PR.
 
 **Licence** : en ouvrant une PR, vous acceptez que votre code soit partagé sous AGPL 3.0 ou ultérieure, et vos modèles, images et sons sous CC BY-SA 4.0 (ou CC0 si vous le précisez). Vous gardez vos droits d'auteur.

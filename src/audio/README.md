@@ -21,8 +21,9 @@ Tout le mixage est dans `niveaux.ts`, en décibels. Rien à refabriquer pour mon
 
 ## Ajouter un son
 
-Les sons actuels ne sont pas dans le dépôt (`docs/SOURCES.md`). Un nouveau son doit être enregistré par son auteur ou sous licence CC0, avec sa source notée dans `docs/SOURCES.md`. Le `.gitignore` écarte `public/son/*.m4a` : l'ajouter avec `git add -f`, et le déclarer dans `public/son/manifeste.json`.
-Chaque fichier commence par un tic à 20 ms, jamais joué : il sert à mesurer le retard du décodeur.
+Les sons du jeu en ligne ne sont pas dans le dépôt : chacun fait les siens, voir `docs/SONS.md`. Un nom nouveau s'ajoute à la liste de ce fichier.
+
+`public/son/manifeste.json` dit où est chaque son : `f` le fichier, `v` les variantes ([début, durée] en secondes, une au hasard à chaque fois), `b` les points de boucle, `a` l'instant d'un tic de repère facultatif, jamais joué, qui mesure le retard ajouté par le navigateur au décodage.
 
 ## Contrôler
 

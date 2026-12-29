@@ -45,6 +45,8 @@ You need [Node.js](https://nodejs.org) 22.19 or newer (24 and 26 work too) and a
     npm install
     npm run dev        # http://localhost:3150
 
+**The game will be silent, and that's normal.** I'm not allowed to share the sounds of the online game, because of the rights attached to them, so they are not in this repository. You have to make your own: [docs/SONS.md](docs/SONS.md) lists all 118 of them and shows how to plug yours in.
+
 Before a pull request:
 
     npm run typecheck
@@ -61,4 +63,4 @@ The code was written with Claude. The 3D models and part of the scenery come fro
 - **Code**: [GNU AGPL 3.0](LICENSE) or later. Use it, change it, even sell it, but share your source under the same terms, including when people only play your version online.
 - **Models, images and textures made for the game**: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), credit "Lancebreaker contributors". Several were made with AI tools, as detailed in [docs/SOURCES.md](docs/SOURCES.md).
 - **Poly Haven files** stay CC0, and the **fonts** stay under the SIL Open Font License.
-- **Sounds** are not included and are not covered by these licenses.
+- **Sounds** of the online game are not included and are not covered by these licenses. Don't reuse them.

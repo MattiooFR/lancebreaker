@@ -118,7 +118,7 @@ Finition (`src/render/image.ts`) : le dedans du casque n'est calculé que là o�
 
 ## Sons
 
-Les sons ne sont pas dans le dépôt : leur licence interdit de les diffuser en fichiers séparés (`docs/SOURCES.md`). Avec `npm run dev`, ils viennent du jeu en ligne. Une version construite sans eux est muette, sans erreur.
+Les sons ne sont pas dans le dépôt : leur licence interdit de les diffuser en fichiers séparés. Sans eux, le jeu est muet, sans erreur. Chacun fait les siens et les branche avec `node scripts/mes-sons.mjs` : tout est dans `docs/SONS.md`.
 
 ## Règles d'affichage
 

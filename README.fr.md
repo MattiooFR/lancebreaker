@@ -45,6 +45,8 @@ Il faut [Node.js](https://nodejs.org) 22.19 ou plus récent (24 et 26 conviennen
     npm install
     npm run dev        # http://localhost:3150
 
+**Le jeu sera muet, et c'est normal.** Je n'ai pas le droit de partager les sons du jeu en ligne, à cause des droits qui y sont attachés : ils ne sont pas dans ce dépôt. À vous de faire les vôtres : [docs/SONS.md](docs/SONS.md) donne la liste des 118 sons et explique comment brancher les vôtres.
+
 Avant une PR :
 
     npm run typecheck
@@ -61,4 +63,4 @@ Le code a été écrit avec Claude. Les modèles 3D et une partie du décor vien
 - **Code** : [GNU AGPL 3.0](LICENSE) ou version ultérieure. Vous pouvez l'utiliser, le modifier, même le vendre, à condition de publier votre code sous les mêmes conditions, y compris si l'on joue à votre version seulement en ligne.
 - **Modèles, images et matières faits pour le jeu** : [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr), à créditer « Lancebreaker contributors ». Plusieurs viennent d'outils d'IA, voir [docs/SOURCES.md](docs/SOURCES.md).
 - **Les fichiers de Poly Haven** restent en CC0, et les **polices** sous licence SIL Open Font.
-- **Les sons** ne sont pas fournis et ne sont pas couverts par ces licences.
+- **Les sons** du jeu en ligne ne sont pas fournis et ne sont pas couverts par ces licences. Ne les réutilisez pas.

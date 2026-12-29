@@ -30,9 +30,10 @@ test('aucune traduction inutile', () => { expect(Object.keys(EN).filter(k => !CL
 test('les valeurs {0}, {1} se retrouvent dans les deux langues', () => { const v = (s: string) => [...new Set(s.match(/\{\d\}/g) ?? [])].sort().join(); expect(Object.entries(EN).filter(([f, e]) => v(f) !== v(e))).toEqual([]) })
 test('l’anglais ne garde ni accent, ni espace avant la ponctuation, ni tiret long', () => { expect(Object.values(EN).filter(e => /[àâçèéêëîïôùûœ«»—–]| [!?:;]/i.test(e) || !e.trim())).toEqual([]) })
 test('hors navigateur, le jeu répond en français', () => { expect(enCours()).toBe('fr'); expect(t('Souris§commande')).toBe('Souris'); expect(t('Course {0} sur 3', 2)).toBe('Course 2 sur 3'); expect(nomme('Raoul le Bossu')).toBe('Raoul le Bossu') })
-test('le héraut a chaque annonce dans les deux langues', () => {
+// Les sons ne sont pas dans le dépôt (docs/SONS.md) : rien à contrôler sans eux, ni quand on a fait seulement les siens (« perso »). scripts/sons-complets.mjs les exige tous avant une mise en ligne.
+const SONS = 'public/son/manifeste.json', complets = existsSync(SONS) && !Object.values(JSON.parse(lit(SONS)) as Record<string, { perso?: boolean }>).some(f => f.perso)
+test.runIf(complets)('le héraut a chaque annonce dans les deux langues', () => {
   const m = JSON.parse(lit('public/son/manifeste.json')) as Record<string, { f: string }>, h = Object.keys(m).filter(k => k.startsWith('heraut-')), fr = h.filter(k => !k.startsWith('heraut-en-'))
   expect(fr.length).toBeGreaterThan(15); expect(h.filter(k => k.startsWith('heraut-en-')).sort()).toEqual(fr.map(k => k.replace('heraut-', 'heraut-en-')).sort())
-  // Les sons ne sont pas dans le dépôt (docs/SOURCES.md) : sur un clone neuf, il n'y a pas de fichier à chercher. scripts/sons-complets.mjs les exige tous avant une mise en ligne.
-  if (existsSync('public/son/boom.m4a')) for (const k of h) expect(existsSync('public/son/' + m[k].f), k).toBe(true)
+  for (const k of h) expect(existsSync('public/son/' + m[k].f), k).toBe(true)
 })
