@@ -2,7 +2,7 @@
 import { JOUEUR, type Look } from './render/apparence'
 import { hasard, hasardLook, nomme, TOURNOI, type Adversaire } from './jeu/adversaires'
 import { Partie, type Bilan, type Reglages } from './jeu/partie'
-import { vrPossible } from './jeu/vr'
+import { autonome, vrPossible } from './jeu/vr'
 import * as compteur from './jeu/compte'
 import { Atelier } from './ui/atelier'
 import { EcranSalon } from './ui/salon'
@@ -135,7 +135,7 @@ const traduit = () => {
   const [n, m] = $('.carton').children; if (n.textContent) { n.textContent = nomLui(); m.textContent = motLui() }
 }
 traduit(); surLangue(traduit)
-const tactile = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches && !navigator.getGamepads?.().some(Boolean), refus = tactile ? 'Ce jeu se joue sur ordinateur, à la souris ou à la manette.' : !await (navigator as any).gpu?.requestAdapter().catch(() => null) ? 'Il faut un navigateur récent avec WebGPU : Chrome, Edge ou Safari 26.' : ''
+const tactile = /* un casque n'a ni souris ni manette avant d'entrer en VR */ !autonome() && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches && !navigator.getGamepads?.().some(Boolean), refus = tactile ? 'Ce jeu se joue sur ordinateur, à la souris ou à la manette.' : !await (navigator as any).gpu?.requestAdapter().catch(() => null) ? 'Il faut un navigateur récent avec WebGPU : Chrome, Edge ou Safari 26.' : ''
 if (refus) { stat('refus', { raison: tactile ? 'Téléphone ou tablette' : 'Pas de WebGPU' }); dit(refus); V.querySelector('.jauge')!.remove() } else try { await p.init(scene, look, adv.look, adv.temps, dit); at = new Atelier(p, look, l => { garde('look', l); salon?.change({ look: propreLook(l, monNom) }) }); $('.atelier').prepend(at.el); at.el.addEventListener('click', () => p.regarde(0)); at.el.addEventListener('input', () => p.regarde(0)); ecus(); atelier(); hud(); V.classList.add('fini'); setTimeout(() => V.remove(), 1000); void p.son.preparer(); const code = propreCode(P.get('salon') ?? ''); if (code.length === 4) { stat('salon', { etape: 'Rejoint par un lien' }); entre(code, false) } compteur.pret(p, carr.battus.length, code.length === 4) } catch (e) { console.error(e); stat('refus', { raison: 'Chargement échoué', etape: V.querySelector('p')!.dataset.t }); dit('Le chargement a échoué. Rechargez la page.'); V.querySelector('.jauge')!.remove() }
 void vrPossible().then(ok => { $('[data-a=vr]').hidden = !ok }); p.vr.surSortie = () => { if (p.phase === 'course' || p.phase === 'attente') met(true) }
 Object.assign(window, { jeu: p, essai: { pied: (n: number) => { p.depart(); p.j.avance(1 / 60); p.j.cotes.forEach(c => { if (n === 1 || n - 2 === c.i) p.j.desarconne(c) }) }, tranche: (i: number, m: Morceau) => { const j = p.j, a = j.cotes[i], c = j.cotes[1 - i], pos = j.P(a.tige[IO[m === 'tete' ? 'tete' : MORCEAUX[m][0]]]), dir = [Math.cos(p.pied.lacet), .1, -Math.sin(p.pied.lacet)] as [number, number, number]; tranche(j, a, m, pos, dir, 1); a.duel.saigne += m === 'tete' ? 1 : .12; j.note(c, 'tranche', { pos, n: [0, 1, 0], dir, force: 1, morceau: m, cible: i }); if (m === 'tete') meurt(j, a, 'tete') }, nouvelle, rival, atelier, salon: () => salon, TOURNOI, hasard, look, at, manquants, etat: () => ({ phase: p.phase, course, rang: carr.rang }) } })
