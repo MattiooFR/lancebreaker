@@ -314,6 +314,11 @@ export const EN: Record<string, string> = {
   'Corbeau': 'Raven',
   // Duel à deux, en ligne
   'Défier un ami': 'Challenge a friend',
+  'Jouer en VR (bêta)': 'Play in VR (beta)',
+  'Gâchette droite : coucher la lance. Manche gauche : éperonner': 'Right trigger: lower the lance. Left stick: spur your mount',
+  'Levez la main, serrez la gâchette, frappez. Main gauche : l’écu': 'Raise your hand, squeeze the trigger, swing. Left hand: the shield',
+  'Le casque n’a pas répondu': 'The headset did not respond',
+  'Mettez à jour son navigateur, puis réessayez': 'Update its browser, then try again',
   'Duel à deux': 'Duel a friend',
   'Chacun sur son ordinateur, chacun chez soi.': 'Each on your own computer, wherever you are.',
   'Code reçu': 'Code you received',

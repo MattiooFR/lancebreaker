@@ -19,6 +19,7 @@ A first-person knight game that runs in the browser. It started as a joust. The 
 - **Six opponents**, from "Very easy" to "Brutal".
 - **Online duels** with a friend, through a four-letter code.
 - **A workshop** to change everything: horse, pony, cow or bull, armor, helm, weapon, heraldry. Yes, the lance can be a baguette.
+- **VR, in beta**: a “Play in VR” button shows up if your headset and browser allow it (WebXR with WebGPU). Tried in a Quest 3 emulator, not on a real headset yet: tell us how it goes.
 - French and English.
 
 ## Where it could go

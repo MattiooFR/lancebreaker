@@ -35,6 +35,8 @@ Dans le code, « outrance » désigne ces règles : `new Joute(…)` sans ce ré
 | `src/sim/piste.ts`, `src/sim/duel.ts` | Demi-tour et râtelier ; combat à pied, blessures, membres tranchés |
 | `src/sim/descente.ts` | Descendre de cheval de son plein gré ; la réponse de l'adversaire est dans `src/jeu/ia.ts` (`honneur`) |
 | `src/sim/coups.ts`, `src/sim/parade.ts` | Les cinq coups d'épée, du pied d'appui à la pointe ; où se place l'écu ou la lame qui pare |
+| `src/sim/appuis.ts` | La marche à pied : le pied part, se pose, puis le corps passe dessus ; un pied posé ne glisse plus |
+| `src/jeu/vr.ts` | Le jeu dans un casque VR : tête, mains, écu, voile de confort, panneau de texte |
 | `src/jeu` | Déroulé d'une course, adversaires, pilote automatique, ralenti (`pied.ts` commandes à pied, `escrime.ts` adversaire à pied) |
 | `src/render` | Montures, étoffes, harnais, armures, armes, éclats, chaîne d'image |
 | `src/render/sang.ts` | Sang, plaies, membres coupés, fourreau |
@@ -106,6 +108,8 @@ Combat à pied :
     node scripts/lance-ts.mjs scripts/coup.ts             # chaque coup : vitesse du bassin, du buste, de la main, de la pointe ; ce qu'il touche
     node scripts/lance-ts.mjs scripts/garde.ts [sans]     # une garde bien placée arrête-t-elle chaque coup ? « sans » : sans écu
     node scripts/film-duel.mjs <dossier> vue=cote combat=8 # filme deux robots (vue=pov ou epaule, fin=1 : l'adversaire est à bout, w=1280 h=800)
+    node scripts/lance-ts.mjs scripts/poids.ts graines=1,2 # les hommes à pied pèsent-ils leur poids ? pas, glissades, à-coups de la lame
+    IWER=<iwer.min.js> node scripts/vr.mjs <dossier>       # un combat dans un faux casque Quest 3 (npm pack iwer, hors du projet)
     node scripts/zen.mjs                                  # Zen et Firefox accepteront-ils tous les programmes d'affichage ? à lancer après tout changement de matière
 
 ## Image

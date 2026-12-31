@@ -19,6 +19,7 @@ Un jeu de chevalier à la première personne, dans le navigateur. Au départ, c'
 - **Six adversaires**, de « Très facile » à « Redoutable ».
 - **Le duel en ligne** avec un ami, par un code de quatre lettres.
 - **Un atelier** pour tout changer : cheval, poney, vache ou taureau, armure, casque, arme, blason. Oui, la lance peut être une baguette.
+- **La VR, en bêta** : un bouton « Jouer en VR » apparaît si le casque et le navigateur le permettent (WebXR avec WebGPU). Essayée dans un émulateur de Quest 3, pas encore sur un vrai casque : vos retours comptent.
 - Français et anglais.
 
 ## Où ça peut aller
