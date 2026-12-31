@@ -9,7 +9,7 @@ import { LICE } from './modele'
 import { descente } from './descente'
 /** en selle : assis, encaisse, vacille, accroche, victoire ; en l'air : vole ; au sol : traine, roule, souffle, retourne, quatre, genou, debout, redresse, assis, inerte ; à outrance : garde (voir duel.ts), descend (voir descente.ts) */
 export type Geste = 'assis' | 'encaisse' | 'vacille' | 'accroche' | 'victoire' | 'vole' | 'traine' | 'roule' | 'souffle' | 'retourne' | 'quatre' | 'genou' | 'debout' | 'redresse' | 'assoit' | 'inerte' | 'garde' | 'descend'
-export interface Pied { p: V3; de: V3; vers: V3; u: number; /** pas d'attaque : sa propre vitesse */ v?: number }
+export interface Pied { p: V3; de: V3; vers: V3; u: number; /** pas d'attaque : sa propre vitesse */ v?: number; /** à pied (voir appuis.ts) : hauteur du pas ; direction du soleret, au départ et à l'arrivée ; `fixe` : il ira là où on l'a envoyé */ h?: number; l?: number; l0?: number; l1?: number; fixe?: boolean }
 /** ce que le corps entier s'efforce d'atteindre au sol : hauteur du bassin, redressement. `porte` : part du poids que jambes et bras soulèvent */
 export interface Effort { p: V3 | null; qb: Q | null; qt: Q | null; porte: number; couple: number; /** vitesse voulue du bassin */ v?: V3; /** rotation voulue du bassin et du buste (rad/s) : le corps suit le geste au lieu de courir derrière */ wb?: V3; wt?: V3; /** poussée la plus forte des jambes, m/s² */ elan?: number }
 export const COTES = [['D', 1], ['G', -1]] as const

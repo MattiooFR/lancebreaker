@@ -23,26 +23,26 @@ export class Escrimeur {
     const bout = LICE + 1, o = [0, bout, -bout].reduce((m, x) => Math.abs(p[2] - x) + Math.abs(q[2] - x) < Math.abs(p[2] - m) + Math.abs(q[2] - m) ? x : m); if (o && Math.sign(p[0]) !== Math.sign(q[0]) && Math.min(Math.abs(p[2]), Math.abs(q[2])) < LICE + .5) { const s = Math.sign(p[0]) || 1, dehors = p[2] * Math.sign(o) > LICE + .62; but = dehors ? [Math.abs(q[2]) > LICE + .5 ? q[0] : -s * 1.2, 0, o] : [s * .95, 0, o + Math.sign(o) * .3]; if (l > 2.6) k.cap = Math.atan2(-(but[0] - p[0]), -(but[2] - p[2])); va(but[0], but[2], .95); k.garde = l < 3; k.haut = .2; return }
     if (!o && Math.sign(p[0]) !== Math.sign(q[0]) && Math.max(Math.abs(p[2]), Math.abs(q[2])) > PASSAGE - .5) { const s = Math.sign(p[0]) || 1, dedans = Math.abs(p[2]) < PASSAGE - .55; but = dedans ? [Math.abs(q[2]) < PASSAGE ? q[0] : -s * 1.2, 0, clamp(q[2], -1.5, 1.5)] : [s * .95, 0, Math.sign(p[2]) * 1.3]; if (l > 2.6) k.cap = Math.atan2(-(but[0] - p[0]), -(but[2] - p[2])); va(but[0], but[2], .95); k.garde = l < 3; k.haut = .2; return }
     const b: V3 = j.P(a.corps[2]); k.but = [b[0], b[1] + HAUTEUR[this.zone] + (1 - n.adresse) * .30 * bruit(t * 1.3, c.graine), b[2]]; const offert = X.ouvert > 0 || X.phase === 'retour' || !enGarde(a); if (offert && !this.etaitOuvert) this.flaire = r() < lerpe(.05, 1, n.adresse); this.etaitOuvert = offert; const ouvert = offert && this.flaire, menace = X.phase === 'arme' || X.phase === 'frappe'
-    if (t > this.tCote) { this.tCote = t + 1 + 2 * r(); this.cote = r() < .5 ? -1 : 1 } // il tourne autour
+    if (t > this.tCote) { this.tCote = t + 2 + 3 * r(); this.cote = r() < .5 ? -1 : 1 } // il tourne autour
     // se couvrir : il voit partir le coup avec le retard de ses nerfs
-    if (X.type !== this.vuType) { this.vuType = X.type; this.tType = t } if (t - this.tType > lerpe(.30, .10, n.adresse)) this.lu = X.type
-    if (menace && l < 2.7) { if (!this.vu) this.lit = r() < lerpe(.12, 1, n.adresse); this.vu += 1 / 60 } else this.vu = 0; if (this.lit && this.vu > lerpe(.36, .12, n.adresse) && D.phase !== 'arme' && D.phase !== 'frappe') this.garde = t + .30
+    if (X.type !== this.vuType) { this.vuType = X.type; this.tType = t } if (t - this.tType > lerpe(.45, .18, n.adresse)) this.lu = X.type
+    if (menace && l < 2.7) { if (!this.vu) this.lit = r() < lerpe(.12, 1, n.adresse); this.vu += 1 / 60 } else this.vu = 0; if (this.lit && this.vu > lerpe(.62, .26, n.adresse) && D.phase !== 'arme' && D.phase !== 'frappe') this.garde = t + .45
     if (t < this.garde) { const g = this.lu; k.garde = true; k.haut = (g === 'haut' ? 1 : g === 'bas' ? -.9 : .35) + (1 - n.adresse) * bruit(t * 2, c.graine + 3) * .8; k.cote = g === 'droite' ? -.6 : g === 'gauche' ? .6 : 0; if (X.phase === 'frappe' && l < 2.1 && D.vigueur > .35 && r() < .03 * n.nerfs) k.bond = true }
     // touché : il rompt, sauf s'il est du genre à répondre
-    if (D.fl && D.fl.t < .05 && t - this.touche0 > .5) { this.touche0 = t; if (r() > n.fougue * .6) { this.rompt = t + .5 + .4 * r(); this.fin = 0; this.suite = 0 } }
+    if (D.fl && D.fl.t < .05 && t - this.touche0 > .5) { this.touche0 = t; if (r() > n.fougue * .6) { this.rompt = t + .9 + .6 * r(); this.fin = 0; this.suite = 0 } }
     const fatigue = D.vigueur < .28, assaut = this.fin > t || D.phase === 'arme', C = COUPS[this.coup], but0 = fatigue ? 2.9 : this.rompt > t ? 2.6 : assaut ? C.portee + .22 : 2.18 + .16 * bruit(t * .55, c.graine + 5)
-    k.marche = [clamp((l - but0) * 2.2, -1, 1), assaut || this.rompt > t ? this.cote * .15 : this.cote * (l < 3.2 ? .30 + .22 * bruit(t * .4, c.graine + 8) : 0)]; if (l > 4) k.marche = [1, 0]
-    if (l < 1.55 && !fatigue && D.tHeurt > 2.5 && D.phase === 'garde' && r() < .03 * (1 + n.fougue)) k.heurt = true
+    k.marche = [clamp((l - but0) * 2.2, -1, 1), assaut || this.rompt > t ? this.cote * .12 : this.cote * (l < 3.2 ? .38 + .30 * bruit(t * .4, c.graine + 8) : 0)]; if (l > 4) k.marche = [1, 0]
+    if (l < 1.55 && !fatigue && D.tHeurt > 4 && D.phase === 'garde' && r() < .03 * (1 + n.fougue)) k.heurt = true
     // attaquer
     if (assaut) {
       if (D.phase === 'frappe') { // le coup est parti : lier le suivant, ou rompre
         k.arme = false; k.coup = this.coup; if (this.lance) return; this.lance = true
-        if (this.suite > 0 && D.vigueur > .34) { this.suite--; const S = SUITE[D.type]; this.coup = S[Math.floor(r() * S.length)]; this.fin = t + 1.4; this.leurre = .185 + (1 - n.adresse) * .22 * r(); this.feinte = '' }
-        else { this.fin = 0; this.prochain = t + lerpe(1.9, .65, n.fougue) * lerpe(2.1, .8, n.adresse) * (.6 + .8 * r()) * (D.vigueur < .45 ? 1.6 : 1); if (r() < .75) this.rompt = t + .45 + .5 * r() } return }
+        if (this.suite > 0 && D.vigueur > .34) { this.suite--; const S = SUITE[D.type]; this.coup = S[Math.floor(r() * S.length)]; this.fin = t + 2.2; this.leurre = .38 + (1 - n.adresse) * .30 * r(); this.feinte = '' }
+        else { this.fin = 0; this.prochain = t + lerpe(2.6, 1.15, n.fougue) * lerpe(2.0, .9, n.adresse) * (.6 + .8 * r()) * (D.vigueur < .45 ? 1.6 : 1); if (r() < .75) this.rompt = t + .8 + .7 * r() } return }
       if (this.lance && D.ouvert > 0) { k.arme = false; k.coup = ''; this.fin = Math.min(this.fin, t + .8); if (D.ouvert > .4) this.fin = 0; return } // la lame a été arrêtée
-      if (D.phase === 'arme') { this.lance = false; if (this.feinte && D.t > .17 && D.t < .32) { this.coup = this.feinte; this.feinte = ''; this.leurre = .19 } }
-      k.coup = this.coup; k.arme = !(D.phase === 'arme' && (D.t > this.leurre && l < C.portee + .60 || D.t > 1.2)); return }
-    k.arme = false; k.coup = ''; if (t > this.prochain && l < 2.7 && !fatigue && D.ouvert <= 0 && D.phase === 'garde' && (t > this.garde || ouvert)) { this.choisit(a, ouvert); this.fin = t + 1.8; this.rompt = 0; this.lance = false; const x = r(); this.suite = x < .30 + .45 * n.adresse * n.fougue ? x < .22 * n.adresse ? 2 : 1 : 0; this.feinte = !ouvert && r() < .42 * n.adresse ? TAILLES.filter(q => q !== this.coup)[Math.floor(r() * 4)] : ''; if (this.feinte) { const v = this.feinte; this.feinte = this.coup; this.coup = v } /* un maladroit arme longtemps : on le voit venir */ this.leurre = (ouvert ? .19 : .24 + .34 * r() * (r() < .3 ? 1.5 : 1)) + (1 - n.adresse) * .36 }
+      if (D.phase === 'arme') { this.lance = false; if (this.feinte && D.t > .28 && D.t < .44) { this.coup = this.feinte; this.feinte = ''; this.leurre = .37 } }
+      k.coup = this.coup; k.arme = !(D.phase === 'arme' && (D.t > this.leurre && l < C.portee + .52 || D.t > 1.7)); return }
+    k.arme = false; k.coup = ''; if (t > this.prochain && l < 2.7 && !fatigue && D.ouvert <= 0 && D.phase === 'garde' && (t > this.garde || ouvert)) { this.choisit(a, ouvert); this.fin = t + 2.8; this.rompt = 0; this.lance = false; const x = r(); this.suite = x < .30 + .45 * n.adresse * n.fougue ? x < .22 * n.adresse ? 2 : 1 : 0; this.feinte = !ouvert && r() < .30 * n.adresse ? TAILLES.filter(q => q !== this.coup)[Math.floor(r() * 4)] : ''; if (this.feinte) { const v = this.feinte; this.feinte = this.coup; this.coup = v } /* un maladroit arme longtemps : on le voit venir */ this.leurre = (ouvert ? .38 : .46 + .36 * r() * (r() < .3 ? 1.5 : 1)) + (1 - n.adresse) * .36 }
   }
   /** la zone la plus entamée attire les coups, la tête et la gorge plus que tout */
   private choisit(a: Cote, ouvert: boolean) {
