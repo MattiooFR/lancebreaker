@@ -87,10 +87,10 @@ export class Vr {
   /** la tête du joueur dans le monde, pour le son */
   ecoute(): [Vector3, Quaternion] { return [this.tete.p.clone().applyMatrix4(this.socle.matrixWorld), new Quaternion().setFromAxisAngle(Y, this.lacet).multiply(this.tete.q)] }
   /** tant que les matières du casque ne sont pas prêtes, on ne montre que le mot d'accueil : l'image ne gèle pas devant les yeux */
-  get pret() { return this.chauffe > 3 }
+  get pret() { return this.chauffe >= 4 }
   rend() {
     const { r, scene, cam } = this.p; r.setMRT(null); r.setRenderTarget(null); if (this.pret) { r.render(scene, cam); return }
-    if (this.chauffe < 3) this.chauffe++; if (this.chauffe === 3) { this.chauffe = 3.5; void r.compileAsync(scene, cam).catch(() => { }).then(() => { this.chauffe = 4; this.noir.value = 1 }) } this.panneau.visible = true; r.render(this.socle, cam)
+    if (this.chauffe < 3) this.chauffe++; if (this.chauffe === 3) { this.chauffe = 3.5; void Promise.race([r.compileAsync(scene, cam).catch(() => { }), new Promise(z => setTimeout(z, 45000)) /* jamais coincé à l'accueil */]).then(() => { if (this.chauffe === 3.5) { this.chauffe = 4; this.noir.value = 1 } }) } this.panneau.visible = true; r.render(this.socle, cam)
   }
 }
 /** plus rouge sur les bords qu'au centre */ function float1(d: any) { return d.z.add(1) }
