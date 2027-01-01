@@ -8,6 +8,7 @@ import { IO } from '../sim/pose'
 import { add, clamp, dot, mul, smooth, type V3 } from '../sim/math'
 import { creerArene, type Arene, type NomAmbiance, type Qualite } from '../render/arene'
 import { Caparacon } from '../render/tissu'
+import { prepareReflets } from '../render/acier-reflets'
 import { Cavalier, priseRenes } from '../render/cavalier'
 import { Monture } from '../render/monture'
 import { Effets } from '../render/effets'
@@ -69,13 +70,36 @@ export class Partie {
     this.scene.traverse(o => pieces(o).forEach(x => garde.add(x))); for (const g of vieux) g.traverse(o => { for (const x of pieces(o)) if (!garde.has(x)) { garde.add(x); x.dispose() } })
   }
   /** refait les personnages ; ne remplace les anciens qu'une fois les nouveaux prêts */
-  async equipe(a: Look | null, b: Look | null) {
-    Caparacon.finesse = this.qualite === 'fluide' ? 1 : 2
-    const fait = async (l: Look): Promise<Camp> => { const [c, m] = await Promise.all([Cavalier.cree(l), Monture.cree(l)]); m.regle(); return { c, m, look: structuredClone(l) } }, [A, B] = await Promise.all([a && fait(a), b && fait(b)])
+  async equipe(a: Look | null, b: Look | null) { const [A, B] = await Promise.all([a && this.habille(a), b && this.habille(b)]); await this.avenir; this.pose(A, B) }
+  private async habille(l: Look): Promise<Camp> { Caparacon.finesse = this.qualite === 'fluide' ? 1 : 2; const [c, m] = await Promise.all([Cavalier.cree(l), Monture.cree(l)]); m.regle(); c.outrance(true); return { c, m, look: structuredClone(l) } }
+  private pose(A: Camp | null, B: Camp | null) {
     const vieux: Object3D[] = []
-    for (const [i, n] of [A, B].entries()) if (n) { const v = this.camps[i]; if (v) { v.m.capar?.libere(); v.c.surcot?.libere(); v.m.harnais?.libere() } if (v) for (const g of [v.c.groupe, v.m.groupe]) { this.scene.remove(g); vieux.push(g) } this.camps[i] = n; this.scene.add(n.c.groupe, n.m.groupe); n.c.outrance(true) }
+    for (const [i, n] of [A, B].entries()) if (n) { const v = this.camps[i]; if (v) { v.m.capar?.libere(); v.c.surcot?.libere(); v.m.harnais?.libere() } if (v) for (const g of [v.c.groupe, v.m.groupe]) { this.scene.remove(g); vieux.push(g) } this.camps[i] = n; this.scene.add(n.c.groupe, n.m.groupe) }
     this.vide(vieux); this.def.calme()
     this.arene.couleurs([this.camps[0].look.c1, this.camps[0].look.c3], [this.camps[1].look.c1, this.camps[1].look.c3]); this.replace()
+  }
+  /** l'adversaire suivant et son temps, d'un coup. Leurs programmes graphiques se fabriquent d'abord ensemble, l'ancienne scène restant à l'écran ; demandés au premier dessin ils se feraient un par un, image figée, des dizaines de secondes la première fois */
+  async recoit(a: NomAmbiance, l: Look | null) {
+    const n = l && this.habille(l), pret = Promise.resolve(n).then(c => this.avenir = this.patiente(s => this.apprete(a, c, s)).finally(() => { this.avenir = null }))
+    this.arene.avant = pret; const q = this.temps(a); this.arene.avant = null; await q; const c = await n; if (c) this.pose(null, c)
+  }
+  /** attend `f`, qui donne signe de vie à chaque programme prêt ; 20 s sans rien, ou un échec : tant pis, ce qui manque apparaîtra quand il viendra */
+  private async patiente(f: (suivi: () => void) => Promise<unknown>) { let t = performance.now(), fini = false; const P = f(() => { t = performance.now() }).catch(() => { }).finally(() => { fini = true }); while (!fini && performance.now() - t < 20000) await Promise.race([P, new Promise(z => setTimeout(z, 500))]) }
+  private avenir: Promise<unknown> | null = null; private ebauche: Scene | null = null
+  /** une ébauche de la scène à venir, jamais dessinée : three garde les programmes qu'elle demande et la vraie scène, qui demande les mêmes, les trouve faits */
+  private async apprete(a: NomAmbiance, n: Camp | null, suivi: () => void) {
+    if (this.vr.actif) return // le casque a sa propre vue
+    const { r, scene, arene, camps: [, lui] } = this, S = new Scene(), avant: [Object3D, boolean, boolean][] = []; S.environment = scene.environment; S.fogNode = scene.fogNode; let P: Promise<unknown> | undefined
+    await arene.essaie(a, () => {
+      S.children = n ? [...scene.children.filter(o => o !== lui.c.groupe && o !== lui.m.groupe), n.c.groupe, n.m.groupe] : [...scene.children]
+      S.traverse((o: any) => {
+        avant.push([o, o.visible, o.frustumCulled]); o.frustumCulled = false; if (!o.isMesh) return
+        if (!o.geometry.isInstancedBufferGeometry /* pluie, neige, braises : selon le temps */) o.visible = true // trop loin d'ici, ou pas encore cassé
+        const i = o.geometry.attributes.skinIndex; if (i?.array instanceof Uint16Array && !i.data) i.array = new Uint32Array(i.array) // three le fera au premier dessin, et ne reconnaîtrait plus la pièce
+      })
+      try { P = Promise.all([...[...new Set([this.imCine, this.im])].map(i => i.prepare(S, suivi)), (S.children = [arene.groupe], prepareReflets(r, S, suivi))]) } finally { for (const [o, v, f] of avant) { o.visible = v; o.frustumCulled = f } }
+    })
+    await P; S.children = []; if (this.ebauche) (r as any).lighting.getNode(this.ebauche).dispose(); this.ebauche = S // gardée jusqu'au changement suivant : elle retient ce que la vraie scène n'a pas encore demandé
   }
   /** remet tout le monde au bout de la lice */
   replace(graine = Math.floor(Math.random() * 1e6)) {

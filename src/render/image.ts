@@ -67,6 +67,8 @@ export class Image {
     void max; const p = this.p = new RenderPipeline(r); p.outputColorTransform = false; p.outputNode = q === 'fluide' ? vec4(y, 1) : sharpen(nomme(T.convertToTexture(vec4(y, 1)), 'finition'), mix(float(.75), 2, allant), true as any)
   }
   regle(a: Arene) { this.r.toneMappingExposure = a.reglages.exposition; const t = a.reglages.teinte; (this.ombres.value as Vector3).set(...t.ombres); (this.hautes.value as Vector3).set(...t.hautes); this.satur.value = t.saturation; this.contr.value = t.contraste }
+  /** demande ensemble les programmes de cette vue pour une scène pas encore montrée ; `suivi` à chacun de prêt. Comme compileAsync de la passe, qui ne dit pas où elle en est */
+  prepare(s: Scene, suivi: () => void): Promise<void> { const { r, passe: p } = this, c = r.getRenderTarget(), m = r.getMRT(); p._setupRenderTarget(r); r.setRenderTarget(p.renderTarget); r.setMRT(p.getMRT()); try { return r.compileAsync(s, p.camera, null, suivi) } finally { r.setRenderTarget(c); r.setMRT(m) } }
   /** part de la définition à laquelle la scène est calculée ; l'image finale, elle, reste à la taille de l'écran */
   definition(e: number) { this.passe.setResolutionScale(e); this.entree?.setResolutionScale(e); if (this.creux) this.creux.resolutionScale = .5 * e }
   rend() { this.p.render() }

@@ -41,7 +41,7 @@ const montre = () => { $('.rival').textContent = nomLui(); $('.mot').textContent
 const score = () => { const [a, c, b] = [...$('.marque').children] as HTMLElement[]; a.textContent = t('Vous'); b.textContent = nomLui(); c.textContent = t('Passe {0}', Math.max(...p.j.cotes.map(q => q.passes)) + 1) }
 /** un seul chargement à la fois : de plusieurs clics rapides, seul le dernier compte */
 let charge: Promise<void> = Promise.resolve()
-function rival(a: Adversaire) { adv = a; montre(); const P = $('.atelier .pied'); P.classList.add('vient'); const q = charge.then(async () => { if (adv === a) await Promise.all([p.temps(a.temps), p.equipe(null, a.look)]) }), fini = () => { if (adv === a) P.classList.remove('vient') }; charge = q.then(fini, fini); return q }
+function rival(a: Adversaire) { adv = a; montre(); const P = $('.atelier .pied'); P.classList.add('vient'); const q = charge.then(async () => { if (adv === a) await p.recoit(a.temps, a.look) }), fini = () => { if (adv === a) P.classList.remove('vient') }; charge = q.then(fini, fini); return q }
 /** choisir son adversaire à l'atelier : il se montre avec sa monture */
 async function prend(i: number) { const a = TOURNOI[i], neuf = a !== adv; carr.rang = i; garde('carriere', carr); await (neuf ? rival(a) : charge); if (adv === a && p.phase === 'atelier') p.regarde(1) }
 /** les armes de chacun, peintes comme sur son écu */
@@ -97,7 +97,7 @@ function solitaire() { if (!ami) return; ami = null; p.regarde(0); void rival(TO
 async function duel(c: Combat, hote: boolean) {
   const moi = combat = { c, hote }, a = salon!.autre!; suite = null; ecran.repart(); met(false); $('.bilan').classList.remove('vu'); compte = false; vuRejeu = false; course = 0; ami = { look: a.look, mot: '', temps: c.temps, car: TOURNOI[0].car }
   while (at && !at.pret) await dort(.03); await charge; if (combat !== moi) return
-  /* même ami, même tenue : seul le temps qu'il fait change */ if (JSON.stringify(p.camps[1].look) === JSON.stringify(a.look)) { adv = ami; montre(); await p.temps(c.temps) } else await rival(ami); if (combat === moi) void nouvelle()
+  /* même ami, même tenue : seul le temps qu'il fait change */ if (JSON.stringify(p.camps[1].look) === JSON.stringify(a.look)) { adv = ami; montre(); await p.recoit(c.temps, null) } else await rival(ami); if (combat === moi) void nouvelle()
 }
 const ecran = new EcranSalon($('.pied.salon'), $('.pied'), () => salon, () => monNom, { cree: () => { stat('salon', { etape: 'Salon créé' }); p.son.interface('valide'); entre(nouveauCode(), true) }, rejoint: c => { stat('salon', { etape: 'Rejoint avec un code' }); p.son.interface('valide'); entre(c, false) }, retour: () => ecran.montre(false), quitte: () => { salon?.quitte(); sort() }, pret: oui => { p.son.interface('valide'); salon?.veut(oui) }, nom: n => { monNom = n || nomAuHasard(); garde('nom', { n: monNom }); salon?.change({ nom: monNom }) } })
 /** ce qu'il faut savoir quand rien ne bouge : l'ami charge ou ne répond plus, la souris n'est pas prise */

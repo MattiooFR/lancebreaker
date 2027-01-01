@@ -35,7 +35,9 @@ export const facteurBrume = Fn(([pos]: Noeud[]) => {
 export class Atmosphere {
   readonly rotation = uniform(0)
   /** Seuls le ciel et l'éclairage affichés restent en mémoire ; les autres sont relus au changement d'ambiance (2 Mo, gardés par le navigateur). */
-  private tenus: Texture[] = []
+  private ciel: Texture | null = null
+  /** La même texture toute la partie, où l'on verse l'éclairage de chaque temps : pour three, une texture neuve = tous les programmes du décor et des cavaliers à refaire, au texte près (71 à 80). */
+  private eclairage: Texture | null = null
   private demande = 0
   private readonly exr = new EXRLoader()
   private noeud: Noeud = null
@@ -51,13 +53,13 @@ export class Atmosphere {
   }
 
   /** Charge le ciel et l'éclairage d'une ambiance, puis les met en place d'un coup. Rend faux si une demande plus récente est passée devant. */
-  async applique(nom: NomAmbiance, env: number, avec: Promise<void>): Promise<boolean> {
+  async applique(nom: NomAmbiance, env: number, avec: Promise<unknown>): Promise<boolean> {
     const n = ++this.demande, [ciel, e] = await Promise.all([litCiel(nom, this.renderer), this.lit(`env-${nom}.exr`), avec])
     if (n !== this.demande) { ciel.dispose(); e.dispose(); return false }
-    const vieux = this.tenus; this.tenus = [ciel, e]
-    e.mapping = EquirectangularReflectionMapping
-    this.scene.environment = e; this.scene.environmentIntensity = env
-    for (const x of vieux) x.dispose()   // rend aussi les reflets que three en avait tirés
+    this.ciel?.dispose(); this.ciel = ciel
+    if (this.eclairage) { const x = allege(this.eclairage); x.image = e.image; x.needsUpdate = x.needsPMREMUpdate = true }   // les reflets que three en tire sont recalculés à la même place
+    else { e.mapping = EquirectangularReflectionMapping; this.scene.environment = this.eclairage = e }
+    this.scene.environmentIntensity = env
     if (this.noeud) { this.noeud.value = ciel; return true }
     this.noeud = texture(ciel)
     const tex = this.noeud
@@ -82,6 +84,6 @@ export class Atmosphere {
 
   libere(): void {
     this.scene.backgroundNode = null; this.scene.fogNode = null; this.scene.environment = null
-    this.demande++; for (const x of this.tenus) x.dispose(); this.tenus = []
+    this.demande++; this.ciel?.dispose(); this.eclairage?.dispose(); this.ciel = this.eclairage = null
   }
 }
