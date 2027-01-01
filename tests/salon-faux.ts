@@ -1,8 +1,8 @@
 // Le salon sans réseau : le vrai code du serveur (worker/index.js) et de vrais « Salon », reliés par de fausses prises qu'on coupe quand on veut. Le temps est celui de vitest (vi.useFakeTimers).
 import { vi } from 'vitest'
 /** la ligne d'un joueur. `trajet` : aller simple, en ms ; `coupe` : plus rien ne passe ; `muette` : la coupure ne se voit pas, les appels restent sans réponse au lieu d'échouer aussitôt ; `fantome` : après le retour du réseau, le temps que met le serveur à apprendre qu'une prise était morte ; `tardif` : un appel abandonné pendant la coupure arrive quand même au serveur, tant de ms après le retour (0 : jamais) */
-export interface Reseau { trajet: number; coupe: boolean; muette: boolean; fantome: number; tardif: number; prises: Set<FausseWS> }
-export const ligne = (): Reseau => ({ trajet: 20, coupe: false, muette: false, fantome: 3000, tardif: 0, prises: new Set() })
+export interface Reseau { trajet: number; coupe: boolean; muette: boolean; fantome: number; tardif: number; /** appels refusés de suite : Chrome les espace lui-même ; mesuré le 31/12/2026 : une seconde en tout sur les onze premiers, puis plus d'une seconde par appel */ echecs: number; prises: Set<FausseWS> }
+export const ligne = (): Reseau => ({ trajet: 20, coupe: false, muette: false, fantome: 3000, tardif: 0, echecs: 0, prises: new Set() })
 export const lignes: Record<string, Reseau> = {}, salons = new Map<string, { s: any; pret: unknown }>()
 type Colis = { d?: string | Uint8Array; fin?: number }
 /** le salon de ce code, côté serveur */
@@ -23,10 +23,10 @@ export class FausseWS {
   private code: string; private r: Reseau; private bout: Bout | null = null; /** ce qui attend l'ouverture ou la fin de la coupure */ private file: [Colis, boolean][] = []
   constructor(readonly url: string) { const u = new URL(url); this.code = u.pathname.slice(-4); this.r = lignes[u.searchParams.get('pid')!] ??= ligne(); this.r.prises.add(this); this.appelle([1, 2, 4, 8, 16, 32]) }
   /** un appel sans réponse est refait après 1, 2, 4… secondes, comme le fait l'ordinateur */
-  private appelle(T: number[]) { if (this.readyState) return; const r = this.r; if (!r.coupe) setTimeout(() => void this.entre(), r.trajet * 2); else if (!r.muette) setTimeout(() => this.meurt(1006), 1); else if (T.length) setTimeout(() => this.appelle(T.slice(1)), T[0] * 1000) }
+  private appelle(T: number[]) { if (this.readyState) return; const r = this.r; if (!r.coupe) setTimeout(() => void this.entre(), r.trajet * 2); else if (!r.muette) setTimeout(() => this.meurt(1006), ++r.echecs > 11 ? 1500 : 100); else if (T.length) setTimeout(() => this.appelle(T.slice(1)), T[0] * 1000) }
   private async entre() {
     const x = salon(this.code, FausseWS.Salon); await x.pret; if (this.readyState || this.r.coupe) return this.appelle([1, 2, 4, 8, 16, 32]); FausseWS.appelant = this; void x.s.fetch({ url: this.url })
-    setTimeout(() => { if (this.readyState) return; this.readyState = 1; this.onopen?.(); this.vide() }, this.r.trajet)
+    setTimeout(() => { if (this.readyState) return; this.readyState = 1; this.r.echecs = 0; this.onopen?.(); this.vide() }, this.r.trajet)
   }
   static paire() { const c = FausseWS.appelant; return { 0: c, 1: c.bout = new Bout(c) } }
   vide() { for (const [x, monte] of this.file.splice(0)) this.passe(x, monte) }

@@ -55,7 +55,7 @@ Repère : mètres, Y vers le haut. La lice suit Z, le joueur part vers −Z. Les
 
 Un seul ordinateur calcule le combat : celui du premier arrivé. L'autre reçoit la place de chaque os (1 300 octets par image) et renvoie ses ordres. Les deux ne calculent pas en parallèle : deux navigateurs ne donnent pas exactement les mêmes nombres, et les combats divergeraient. Chez l'invité, le monde fait un demi-tour et les camps s'échangent : partout dans le jeu, `cotes[0]` reste le joueur devant l'écran. Les gestes de l'hôte partent avec un léger retard, égal à la moitié de l'aller-retour, pour ne pas l'avantager.
 
-Les messages passent en direct d'un ordinateur à l'autre quand le réseau le permet, sinon par le salon. Avec un VPN comme NordVPN, deux fenêtres du même Mac ne se joignent jamais en direct. Un joueur qui perd sa connexion rappelle le salon pendant deux minutes et demie, et le combat l'attend (`tests/enligne-salon.test.ts` rejoue ces coupures sans réseau).
+Les messages passent en direct d'un ordinateur à l'autre quand le réseau le permet, sinon par le salon. Avec un VPN comme NordVPN, deux fenêtres du même Mac ne se joignent jamais en direct. Un joueur qui perd sa connexion rappelle le salon pendant deux minutes et demie, et le combat l'attend. Sans nouvelles de lui pendant trois minutes (cinq si le salon le croit encore relié), l'autre retourne à l'atelier, salon ouvert. `tests/enligne-salon.test.ts` rejoue ces coupures sans réseau.
 
     scripts/relais.sh                                        # construit et sert le jeu comme en ligne, salons compris : http://localhost:3152/
     node scripts/salon.mjs                                   # le salon seul : plein, code pris, onglet en double, départ
