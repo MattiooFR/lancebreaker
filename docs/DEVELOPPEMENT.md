@@ -116,6 +116,10 @@ Combat à pied :
 
 La scène est calculée sur 3,5 millions de points au plus, puis reconstituée à la taille de l'écran à partir des images précédentes (`src/render/reconstruction.ts`, copie d'un module de three corrigée pour les tissus en mouvement). Si le Mac peine, seule cette taille de calcul baisse, l'image finale garde celle de l'écran. À 3024×1964, une charge en qualité cinéma tient 60 images par seconde sur un M5 Max.
 
+Quatre niveaux d'image, du plus beau au plus léger : `ultra`, `cinema` (celui d'origine), `haute`, `fluide`. `ultra` calcule la scène en pleine définition jusqu'en 4K, avec plus d'herbe, de pelage, de spectateurs en relief et des ombres plus fines ; il demande une carte graphique très puissante et ne s'enclenche jamais tout seul. Ses ombres, son occlusion et ses reflets ont été allégés le 01/01/2027 parce que la différence ne se voyait pas : au plus 0,06 % des points changeaient nettement sur cinq vues figées.
+
+Flaques : `sol.ts` marque l'eau dans le quatrième canal des normales, et `src/render/reflets.ts` y suit le rayon réfléchi dans l'image déjà calculée (`ultra` et `cinema`). Flou d'arrière-plan : `src/render/profondeur.ts` remplace une passe de three qui cernait de noir les feuillages et la foule.
+
 Finition (`src/render/image.ts`) : le dedans du casque n'est calculé que là où la tôle se voit, et son relief est dessiné une seule fois au démarrage. Cette étape coûtait 4,8 ms à 2560×1600, elle en coûte 0,9. Avant d'alléger quoi que ce soit, passer par `postes.mjs` : diviser par deux le flou des ombres, par exemple, ne rapportait rien.
 
 `assets-src/anciens-modeles` garde les quatre montures d'origine : `scripts/flancs.mjs` y relève la forme du tronc pour la physique.

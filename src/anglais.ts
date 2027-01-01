@@ -24,6 +24,7 @@ export const EN: Record<string, string> = {
   'Combat à mort': 'Fight to the death',
   'Entrer en lice': 'Enter the lists',
   'Image': 'Graphics',
+  'Ultra': 'Ultra',
   'Cinéma': 'Cinematic',
   'Haute': 'High',
   'Fluide': 'Smooth',

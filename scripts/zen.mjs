@@ -1,11 +1,11 @@
 // Mathieu joue dans Zen (moteur de Firefox) et les essais tournent dans Chrome. Firefox refuse un programme d'affichage qui contient un calcul fait seulement de nombres fixes,
 // comme mix( 0.44, 0.3, 0.0 ) : Chrome l'accepte, et dans Zen l'objet n'est pas dessiné (chevaux et poneys invisibles, 26/12/2026). Ici on lit tous les programmes que le jeu fabrique.
-// node scripts/zen.mjs ; code 1 = au moins un programme serait refusé. Remède : faire le calcul en TypeScript.
+// node scripts/zen.mjs (Q=ultra pour un autre niveau d’image) ; code 1 = au moins un programme serait refusé. Remède : faire le calcul en TypeScript.
 // (Zen sait calculer d'avance min, max, clamp, pow, sin… : vérifié dans Zen 1.28b, ces formules-là passent.)
 import { chromium } from './navigateur.mjs'
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ viewport: { width: 900, height: 560 } })
 await p.addInitScript(() => { window.PROG = new Map(); const f = GPUDevice.prototype.createShaderModule; GPUDevice.prototype.createShaderModule = function (d) { const re = /\b(mix|smoothstep|length|distance|normalize|reflect|refract|faceForward)\(\s*[-+*/\d.,\s()]*?\)/g; for (const m of d.code.matchAll(re)) if (/\d/.test(m[0]) && (m[0].split('(').length === m[0].split(')').length)) { const k = m[0].replace(/\s+/g, ' '); if (!PROG.has(k)) PROG.set(k, (d.label ?? '') + ' : ' + d.code.slice(Math.max(0, m.index - 130), m.index + m[0].length + 60).replace(/\s+/g, ' ')) } window.NB = (window.NB ?? 0) + 1; return f.call(this, d) } })
-await p.goto('http://localhost:3150/index.html?graine=3&qualite=cinema'); await p.waitForFunction('window.essai && !document.querySelector(".voile")', null, { timeout: 60000 })
+await p.goto('http://localhost:3150/index.html?graine=3&qualite=' + (process.env.Q ?? 'cinema')); await p.waitForFunction('window.essai && !document.querySelector(".voile")', null, { timeout: 60000 })
 const image = () => p.evaluate(async () => { for (let k = 0; k < 4; k++) await new Promise(z => requestAnimationFrame(z)) })
 for (let i = 0; i < 6; i++) { await p.evaluate(async i => { const a = essai.TOURNOI[i]; await jeu.temps(a.temps); await jeu.equipe(null, a.look) }, i); await image() }
 // de quoi passer une fois par chaque monture, dessin, métal, armure, casque, cimier, arme et partition

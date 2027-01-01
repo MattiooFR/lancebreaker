@@ -8,7 +8,7 @@ import { TOURNOI, type Adversaire } from './adversaires'
 import type { Bilan, Partie } from './partie'
 import { coupFranc } from './regles'
 
-const NIVEAUX = ['Très facile', 'Facile', 'Moyen', 'Difficile', 'Très difficile', 'Redoutable'], IMAGE = { cinema: 'Cinéma', haute: 'Haute', fluide: 'Fluide' }, TEMPS = { aube: 'Aube', plomb: 'Ciel de plomb', pluie: 'Pluie', neige: 'Neige', nuit: 'Nuit' }
+const NIVEAUX = ['Très facile', 'Facile', 'Moyen', 'Difficile', 'Très difficile', 'Redoutable'], IMAGE = { ultra: 'Ultra', cinema: 'Cinéma', haute: 'Haute', fluide: 'Fluide' }, TEMPS = { aube: 'Aube', plomb: 'Ciel de plomb', pluie: 'Pluie', neige: 'Neige', nuit: 'Nuit' }
 const ZONES: Record<Zone, string> = { casque: 'Casque', corps: 'Corps', ecu: 'Écu', bras: 'Bras', jambe: 'Jambe', monture: 'Monture', lice: 'Barrière' }
 /** le choix de l'atelier, en français quelle que soit la langue du joueur */
 const choix = (k: keyof typeof N, l: Look) => N[k].find(x => x[0] === l[k])?.[1].replace(/§.*/, '')

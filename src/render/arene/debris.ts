@@ -31,7 +31,7 @@ export function debris(sol: Sol, bruit: DataTexture, q: Qualite): Debris {
   const groupe = new Group(), jeter: { dispose(): void }[] = []; groupe.name = 'debris'
   const B = texture(bruit), H = (p: Noeud): Noeud => altitudeN(sol.relief, p), L = lecteur(bruit), PAS = 8, tranches: Tranche[] = []
   /** taille visible (m) par mètre de distance : en dessous, le morceau s'efface en rétrécissant */
-  const FIN = q === 'cinema' ? 0.00075 : q === 'haute' ? 0.0011 : 0.0017, densite = q === 'cinema' ? 1 : q === 'haute' ? 0.7 : 0.4
+  const FIN = q === 'cinema' || q === 'ultra' ? 0.00075 : q === 'haute' ? 0.0011 : 0.0017, densite = q === 'cinema' || q === 'ultra' ? 1 : q === 'haute' ? 0.7 : 0.4
   for (let z = -60; z < 60; z += PAS) for (const x of [-4.5, 4.5]) tranches.push({ z: z + PAS / 2, x, mailles: [] })
   const horsPlan = (x: number, z: number): boolean => Math.abs(x) > 9 || (Math.abs(x) < 0.16 && Math.abs(z) < 46.2)
 
@@ -70,7 +70,7 @@ export function debris(sol: Sol, bruit: DataTexture, q: Qualite): Debris {
         const taille = motteux ? a_ ** 3 * 0.040 + 0.010 : a_ ** 5 * 0.026 + 0.0055
         ;(taille > 0.021 ? gros : petits).push([x, z, taille, r() * 99 + (motteux ? 100.5 : 0)])
       }
-      pose(T, gros, formes.slice(q === 'cinema' ? 0 : 1), m, 'cailloux-gros', q === 'fluide' ? 0 : 12); pose(T, petits, formes.slice(1), m, 'cailloux', 0)
+      pose(T, gros, formes.slice(q === 'cinema' || q === 'ultra' ? 0 : 1), m, 'cailloux-gros', q === 'fluide' ? 0 : 12); pose(T, petits, formes.slice(1), m, 'cailloux', 0)
     })
   }
 

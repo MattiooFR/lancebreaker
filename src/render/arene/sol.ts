@@ -1,7 +1,7 @@
 /** Sol : piste labourée par les sabots, herbe piétinée, prairie. Maillage en anneaux emboîtés centré sur la caméra, relief réel près de l'œil. */
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardNodeMaterial, Sphere, Vector2, Vector3, DataTexture, type DataArrayTexture } from 'three/webgpu'
 import { paquet, paquetEtGris, pile, t, textureBruit, type Noeud } from './outils'
-import { U, type Qualite } from './etat'
+import { U, masqueEau, type Qualite } from './etat'
 
 const { Fn, attribute, uniform, float, vec2, vec3, vec4, texture, positionLocal, positionPrevious, positionWorld, cameraPosition, cameraViewMatrix, mix, smoothstep, max, abs, sin, cos, exp, mod, varying, int, fract, step, select, floor } = t
 
@@ -86,7 +86,7 @@ export class Sol {
     ])
     this.h = h!; this.couleurs = coul; this.relief = licen; this.bruit = textureBruit(); this.jeter.push(coul, norm, licen, this.bruit)
     const mat = this.matiere(coul, norm, licen, false), blanc = this.matiere(coul, norm, licen, true); this.jeter.push(mat, blanc); this.mats = [mat, blanc]
-    const N = q === 'cinema' ? 256 : q === 'haute' ? 176 : 96, c0 = q === 'cinema' ? 0.017 : q === 'haute' ? 0.03 : 0.06
+    const N = q === 'ultra' ? 384 : q === 'cinema' ? 256 : q === 'haute' ? 176 : 96, c0 = q === 'ultra' ? 0.012 : q === 'cinema' ? 0.017 : q === 'haute' ? 0.03 : 0.06
     let c = c0
     for (let n = 0; c * N * 0.5 < 900; n++, c *= 2) {
       const { attributs, index, plages } = this.anneau(N, c, n), quarts: Mesh[] = []
@@ -187,7 +187,7 @@ export class Sol {
     const creux = smoothstep(0.62, 0.22, l.b).mul(dl)
     // eau : le niveau monte ou descend selon l'endroit, seules les empreintes profondes se remplissent
     const niveau = U.sol.y.add(n1.g.sub(0.5).mul(0.055)).add(n2.r.sub(0.5).mul(0.02))
-    const eau = smoothstep(0.0, 0.007, niveau.sub(h)).mul(dl).mul(smoothstep(0.1, 0.5, piste))
+    const eau = smoothstep(0.0, 0.014, niveau.sub(h)).mul(dl).mul(smoothstep(0.1, 0.5, piste))
     const mouille = hum.mul(piste.mul(couloir.mul(0.45).add(n2.g.mul(0.35)).add(0.18)).add(0.25)).add(smoothstep(0.018, -0.004, h.sub(niveau)).mul(piste).mul(0.75)).add(creux.mul(hum).mul(0.3)).add(U.sol.w.mul(0.68)).clamp(0, 1)
     alb = alb.mul(mix(1, mix(0.47, 0.36, U.sol.w), mouille)); alb = mix(alb, alb.mul(vec3(1.06, 1, 0.92)), mouille)
     alb = mix(alb, cN.rgb.mul(vec3(0.95, 0.97, 1.0)).mul(mix(1, 0.72, creux)), an)
@@ -203,7 +203,7 @@ export class Sol {
       .mul(mix(1, 0.30, smoothstep(8.6, 9.8, ax).mul(smoothstep(17.6, 15.6, ax)).mul(smoothstep(36, 34, az))))
       .mul(mix(1, 0.62, smoothstep(0.5, 0.05, ax).mul(smoothstep(47, 46, az)))).mul(mix(1, 0.7, smoothstep(0.45, 0.02, abs(ax.sub(7))).mul(smoothstep(57, 56, az))))
     const s = { alb, pente, rugosite, occ }
-    m.colorNode = s.alb
+    m.colorNode = Fn(() => { masqueEau.assign(eauV); return s.alb })()
     m.roughnessNode = s.rugosite
     m.metalnessNode = float(0)
     m.aoNode = s.occ

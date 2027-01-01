@@ -3,10 +3,11 @@ import { AgXToneMapping, BlendMode, HalfFloatType, LinearMipmapLinearFilter, Mat
 import { taau } from './reconstruction'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
-import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js'
+import { profondeur } from './profondeur'
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js'
 import { T } from './matieres'
-import type { Arene, Qualite } from './arene'
+import { reflets } from './reflets'
+import { belle, masqueEau, type Arene, type Qualite } from './arene'
 const { pass, mrt, output, normalView, velocity, vec4, vec3, vec2, float, packNormalToRGB, unpackRGBToNormal, sample, renderOutput, uniform, uv, smoothstep, mix, dot, length, clamp, Fn, Loop, int, screenCoordinate, interleavedGradientNoise, time, max, min } = T
 /** par casque : hauteur de la fente à l'écran, numéro du modèle */
 export const FENTE: Record<string, [number, number]> = { crapaud: [.56, 0], heaume: [.46, 1], bassinet: [.54, 2], armet: [.64, 3] }
@@ -22,17 +23,18 @@ function tole(r: WebGPURenderer): RenderTarget {
 /** nom de la passe, pour le chronomètre (scripts/postes.mjs) */
 const nomme = (n: any, nom: string) => { if (n.renderTarget) n.renderTarget.texture.name = nom; return n }
 export class Image {
-  flou = uniform(.45); net = uniform(4); bokeh = uniform(0); casque = uniform(0); buee = uniform(0); sonne = uniform(0); rouge = uniform(0); noir = uniform(0); ombres = uniform(new Vector3(1, 1, 1)); hautes = uniform(new Vector3(1, 1, 1)); satur = uniform(1.05); contr = uniform(1.10); fente = uniform(1); /** hauteur de l'œil dans l'ouverture */ milieu = uniform(.535); fermee = uniform(1); private p: RenderPipeline; private passe: any; private entree: any = null; private creux: any = null; bande = uniform(0); bouge = uniform(new Vector2()); genre = uniform(0)
+  flou = uniform(.45); net = uniform(4); bokeh = uniform(0); casque = uniform(0); buee = uniform(0); sonne = uniform(0); rouge = uniform(0); noir = uniform(0); ombres = uniform(new Vector3(1, 1, 1)); hautes = uniform(new Vector3(1, 1, 1)); satur = uniform(1.05); contr = uniform(1.10); fente = uniform(1); /** hauteur de l'œil dans l'ouverture */ milieu = uniform(.535); fermee = uniform(1); private p: RenderPipeline; private passe: any; private entree: any = null; private creux: any = null; /** part de la définition où se calculent les creux ; 1 pour filmer */ finCreux = .5; private eau: any = null; bande = uniform(0); bouge = uniform(new Vector2()); genre = uniform(0)
   constructor(private r: WebGPURenderer, scene: Scene, cam: PerspectiveCamera, q: Qualite, champ = false, arene: Arene | null = null) {
-    r.toneMapping = AgXToneMapping; const fer = tole(r), ps = pass(scene, cam); ps.setMRT((mrt({ output, normal: packNormalToRGB(normalView), velocity }) as any).setBlendMode('normal', new (BlendMode as any)(MaterialBlending)).setBlendMode('velocity', new (BlendMode as any)(MaterialBlending))); const c = ps.getTextureNode('output'), d = ps.getTextureNode('depth'), n = ps.getTextureNode('normal'), v = ps.getTextureNode('velocity')
+    r.toneMapping = AgXToneMapping; const fer = tole(r), ps = pass(scene, cam); ps.setMRT((mrt({ output, normal: vec4(packNormalToRGB(normalView), masqueEau.oneMinus()), velocity }) as any).setBlendMode('normal', new (BlendMode as any)(MaterialBlending)).setBlendMode('velocity', new (BlendMode as any)(MaterialBlending))); const c = ps.getTextureNode('output'), d = ps.getTextureNode('depth'), n = ps.getTextureNode('normal'), v = ps.getTextureNode('velocity')
     let x: any = c; const N = sample((u: any) => unpackRGBToNormal(n.sample(u)))
-    if (q !== 'fluide') { const a = this.creux = ao(d, N, cam) as any; a.resolutionScale = .5; a.radius.value = .5; a.scale.value = 1.15; a.samples.value = q === 'cinema' ? 16 : 10; const o = mix(a.getTextureNode().r.mul(.8).add(.2), 1, smoothstep(30, 70, ps.getViewZNode().negate())); x = vec4(c.rgb.mul(vec3(o)), 1) }
+    if (q !== 'fluide') { const a = this.creux = ao(d, N, cam) as any; a.resolutionScale = this.finCreux; a.radius.value = .5; a.scale.value = 1.15; a.samples.value = belle(q) ? 16 : 10; const o = mix(a.getTextureNode().r.mul(.8).add(.2), 1, smoothstep(30, 70, ps.getViewZNode().negate())); x = vec4(c.rgb.mul(vec3(o)), 1) }
+    if (belle(q)) { const av = this.eau = nomme(T.convertToTexture(x), 'avant-reflets'); x = reflets(av, d, n, N, cam, q === 'ultra' ? 30 : 26) }
     const entree = nomme(T.convertToTexture(x), 'avant-lissage'); this.passe = ps; this.entree = entree.isRTTNode ? entree : null; x = taau(entree, d, v, cam); if (arene?.compose) x = arene.compose(x, d, cam); const net = x
-    if (champ) x = dof(x, ps.getViewZNode(), this.net, float(2.6), this.bokeh)
+    if (champ) x = profondeur(x, ps.getViewZNode(), this.net, float(2.6), this.bokeh)
     // flou de mouvement qui respecte les plans : un objet rapide bave sur ce qui est derrière lui, jamais l'inverse
     let allant: any = float(0)
     if (q !== 'fluide') {
-      const src = nomme(T.convertToTexture(x), 'avant-flou'), nb = q === 'cinema' ? 13 : 7, px = T.screenSize, P = ps as any
+      const src = nomme(T.convertToTexture(x), 'avant-flou'), nb = q === 'ultra' ? 25 : q === 'cinema' ? 13 : 7, px = T.screenSize, P = ps as any
       const vite = (u: any) => { const w = v.sample(u).xy.mul(this.flou).mul(vec2(.5, -.5)).mul(px), l = length(w); return w.mul(min(1, float(.040).mul(px.x).div(max(l, 1e-3)))) }, loin = (u: any) => T.perspectiveDepthToViewZ(d.sample(u), P._cameraNear, P._cameraFar).negate()
       const plus = Fn(() => { const m = vite(uv()).toVar(), g = interleavedGradientNoise(screenCoordinate.xy.add(17)).mul(.785); for (const [n, R] of [[4, .005], [4, .014]] as const) for (let i = 0; i < n; i++) { const an = g.add(i * Math.PI * 2 / n + (R > .01 ? .785 : 0)), w = vite(uv().add(vec2(T.cos(an), T.sin(an).mul(px.x.div(px.y))).mul(R))).toVar(); T.If(dot(w, w).greaterThan(dot(m, m).mul(1.1)), () => { m.assign(w) }) } return m })()
       const fl = Fn(() => {
@@ -68,6 +70,6 @@ export class Image {
   }
   regle(a: Arene) { this.r.toneMappingExposure = a.reglages.exposition; const t = a.reglages.teinte; (this.ombres.value as Vector3).set(...t.ombres); (this.hautes.value as Vector3).set(...t.hautes); this.satur.value = t.saturation; this.contr.value = t.contraste }
   /** part de la définition à laquelle la scène est calculée ; l'image finale, elle, reste à la taille de l'écran */
-  definition(e: number) { this.passe.setResolutionScale(e); this.entree?.setResolutionScale(e); if (this.creux) this.creux.resolutionScale = .5 * e }
+  definition(e: number) { this.passe.setResolutionScale(e); this.entree?.setResolutionScale(e); this.eau?.setResolutionScale(e); if (this.creux) this.creux.resolutionScale = this.finCreux * e }
   rend() { this.p.render() }
 }

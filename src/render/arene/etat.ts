@@ -5,7 +5,13 @@ import { t } from './outils'
 const { uniform, uniformArray } = t
 
 export type NomAmbiance = 'aube' | 'plomb' | 'pluie' | 'neige' | 'nuit'
-export type Qualite = 'cinema' | 'haute' | 'fluide'
+export type Qualite = 'ultra' | 'cinema' | 'haute' | 'fluide'
+/** du plus beau au plus léger ; « ultra » demande une carte graphique très puissante */
+export const QUALITES: Qualite[] = ['ultra', 'cinema', 'haute', 'fluide']
+/** les deux qualités les plus belles partagent la plupart de leurs réglages */
+export const belle = (q: Qualite): boolean => q === 'cinema' || q === 'ultra'
+/** Où il y a de l'eau : écrit par le sol, nul partout ailleurs, lu par les reflets de la chaîne d'image (alpha des normales). */
+export const masqueEau = t.property('float', 'masqueEau')
 
 export const U = {
   temps: uniform(0), tempsPrec: uniform(0),
@@ -43,8 +49,8 @@ export interface Ambiance {
 }
 
 export const AMBIANCES: Record<NomAmbiance, Ambiance> = {
-  aube: { soleil: 0.76, rebond: { ciel: [0.36, 0.38, 0.42], sol: [0.46, 0.32, 0.20] }, dore: [1.10, 0.96, 0.74], nette: 0.85, torches: 0, disque: 1, brume: [0.0017, 0.020, 0.0026, 1.6], brumeGain: 0.50, brumeOmbreGain: 0.7, sol: [0.30, -0.030, 0, 0], vent: 0.75, exposition: 0.84, env: 0.86,
-    teinte: { ombres: [0.94, 0.99, 1.08], hautes: [1.06, 1, 0.91], saturation: 1.06, contraste: 1.16 } },
+  aube: { soleil: 1.14, rebond: { ciel: [0.25, 0.262, 0.293], sol: [0.32, 0.223, 0.138] }, dore: [1.10, 0.96, 0.74], nette: 0.85, torches: 0, disque: 1, brume: [0.0017, 0.020, 0.0026, 1.6], brumeGain: 0.50, brumeOmbreGain: 0.7, sol: [0.30, -0.030, 0, 0], vent: 0.75, exposition: 0.91, env: 0.80,
+    teinte: { ombres: [0.94, 0.99, 1.08], hautes: [1.06, 1, 0.91], saturation: 1.15, contraste: 1.24 } },
   plomb: { soleil: 1, rebond: { ciel: [0.16, 0.17, 0.185], sol: [0.15, 0.125, 0.095] }, dore: [1, 1, 1], nette: 0.25, torches: 0, disque: 0, brume: [0.0017, 0.012, 0.0012, 2], brumeGain: 0.8, brumeOmbreGain: 1.0, sol: [0.62, -0.022, 0, 0], vent: 1.35, exposition: 1.28, env: 0.92,
     teinte: { ombres: [0.95, 1, 1.06], hautes: [1.02, 1, 0.97], saturation: 1.02, contraste: 1.32 } },
   pluie: { soleil: 1, rebond: { ciel: [0.17, 0.185, 0.205], sol: [0.110, 0.096, 0.080] }, dore: [1, 0.985, 0.95], nette: 0.12, torches: 0, disque: 0, brume: [0.00050, 0.012, 0.0016, 3], brumeGain: 0.31, brumeOmbreGain: 1.0, sol: [1, 0.002, 0, 1], vent: 1.5, exposition: 1.62, env: 1.02,

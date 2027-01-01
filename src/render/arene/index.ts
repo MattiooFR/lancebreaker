@@ -19,6 +19,7 @@ import { accessoires } from './accessoires'
 import { passage } from './passage'
 
 export type { NomAmbiance, Qualite } from './etat'
+export { QUALITES, belle, masqueEau } from './etat'
 
 export interface Arene {
   groupe: Group

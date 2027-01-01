@@ -1,10 +1,10 @@
-// Chronomètre de la carte graphique : coût de chaque passe, puis de chaque élément (en le cachant), temps arrêté en pleine charge, pleine définition : node scripts/postes.mjs [distance] [météo] ; SEUL=1 pour les passes seulement ; L=1512 H=982 pour l’écran du MacBook
+// Chronomètre de la carte graphique : coût de chaque passe, puis de chaque élément (en le cachant), temps arrêté en pleine charge, pleine définition : node scripts/postes.mjs [distance] [météo] ; SEUL=1 pour les passes seulement ; L=1512 H=982 pour l’écran du MacBook ; Q=ultra pour une autre qualité
 import { chromium } from './navigateur.mjs'; import { mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 const V = '/tmp/brise-photo.verrou', vif = p => { try { process.kill(p, 0); return true } catch { return false } }, D = +(process.argv[2] ?? -9), M = process.argv[3]
 for (; ;) { try { mkdirSync(V); writeFileSync(V + '/pid', String(process.pid)); break } catch { let p = 0; try { p = +readFileSync(V + '/pid', 'utf8') } catch { } if (p && !vif(p)) rmSync(V, { recursive: true, force: true }); else await new Promise(r => setTimeout(r, 400)) } }
 process.on('exit', () => rmSync(V, { recursive: true, force: true }))
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-webgpu-developer-features', '--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ viewport: { width: +(process.env.L ?? 1280), height: +(process.env.H ?? 800) }, deviceScaleFactor: 2 }), E = new Set()
-p.on('pageerror', e => E.add('PAGE ' + (e.stack ?? e).slice(0, 400))); await p.goto('http://localhost:3150/index.html?graine=7&qualite=cinema'); await p.waitForFunction('window.essai && !document.querySelector(".voile")', null, { timeout: 60000 })
+p.on('pageerror', e => E.add('PAGE ' + (e.stack ?? e).slice(0, 400))); await p.goto('http://localhost:3150/index.html?graine=7&qualite=' + (process.env.Q ?? 'cinema')); await p.waitForFunction('window.essai && !document.querySelector(".voile")', null, { timeout: 60000 })
 if (M) await p.evaluate(m => jeu.temps(m), M)
 await p.locator('[data-a=lice]').click(); await p.waitForTimeout(400); await p.keyboard.press('Space'); await p.waitForFunction('jeu.phase === "course"', null, { timeout: 20000 }); await p.evaluate(() => { jeu.auto = true }); await p.waitForFunction(d => jeu.ecart() > d, D, { timeout: 25000, polling: 10 })
 const R = await p.evaluate(async seul => {

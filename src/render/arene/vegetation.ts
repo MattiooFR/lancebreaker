@@ -86,8 +86,8 @@ export function herbe(bruit: DataTexture, sol: DataArrayTexture, q: Qualite): { 
   }
   if (q === 'fluide') tapis(26, 6, 0.17, 5, [{ d: 6, segs: 2, part: 1, ep: 1 }, { d: 99, segs: 1, part: 0.6, ep: 1.5 }], 0.012, 1.05, 31, 0)
   else {
-    tapis(21, 7, q === 'cinema' ? 0.10 : 0.12, 8, [{ d: 4.5, segs: 3, part: 1, ep: 1 }, { d: 99, segs: 2, part: 1, ep: 1.1 }], 0.0070, 1, 31, 0)
-    tapis(72, 8, q === 'cinema' ? 0.30 : 0.36, 10, [{ d: 13, segs: 2, part: 1, ep: 1 }, { d: 99, segs: 1, part: 0.7, ep: 1.5 }], 0.022, 1.25, 37, 8)
+    tapis(21, 7, q === 'ultra' ? 0.075 : q === 'cinema' ? 0.10 : 0.12, 8, [{ d: 4.5, segs: 3, part: 1, ep: 1 }, { d: 99, segs: 2, part: 1, ep: 1.1 }], 0.0070, 1, 31, 0)
+    tapis(72, 8, q === 'ultra' ? 0.20 : q === 'cinema' ? 0.30 : 0.36, 10, [{ d: 13, segs: 2, part: 1, ep: 1 }, { d: 99, segs: 1, part: 0.7, ep: 1.5 }], 0.022, 1.25, 37, 8)
   }
   return { groupe, jeter, maj: (c) => suivis.forEach((f) => f(c)) }
 }

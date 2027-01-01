@@ -22,7 +22,7 @@ export class Particules {
 
   constructor(q0: Qualite, torches: Torche[], bruit: DataTexture, gouttieres: { x: number; y: number; z: number }[]) {
     this.groupe.name = 'particules'
-    const k = q0 === 'cinema' ? 1.4 : q0 === 'haute' ? 1 : 0.45, so = attribute('sort', 'vec4'), g = positionGeometry
+    const k = q0 === 'ultra' ? 1.8 : q0 === 'cinema' ? 1.4 : q0 === 'haute' ? 1 : 0.45, so = attribute('sort', 'vec4'), g = positionGeometry
     const droite = vec3(cameraViewMatrix.element(0).x, cameraViewMatrix.element(1).x, cameraViewMatrix.element(2).x), haut = vec3(cameraViewMatrix.element(0).y, cameraViewMatrix.element(1).y, cameraViewMatrix.element(2).y)
     // boîte répétée autour de l'œil
     const enroule = (p: Noeud, S: Noeud, centre: Noeud): Noeud => p.add(floor(centre.sub(p).div(S).add(0.5)).mul(S))

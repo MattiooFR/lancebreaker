@@ -6,7 +6,7 @@ import { Joute, type Cote, type Evt } from '../sim/joute'
 import { MONTURES } from '../sim/allure'
 import { IO } from '../sim/pose'
 import { add, clamp, dot, mul, smooth, type V3 } from '../sim/math'
-import { creerArene, type Arene, type NomAmbiance, type Qualite } from '../render/arene'
+import { QUALITES, belle, creerArene, type Arene, type NomAmbiance, type Qualite } from '../render/arene'
 import { Caparacon } from '../render/tissu'
 import { Cavalier, priseRenes } from '../render/cavalier'
 import { Monture } from '../render/monture'
@@ -50,7 +50,7 @@ export class Partie {
   get aPied() { return this.phase === 'course' && this.j.cotes[0].etat !== 'selle' }
   private cran = 0
   /** qualité affichée : celle des réglages, ou un à deux crans plus bas si la machine n'a pas suivi */
-  get qualite(): Qualite { const Q: Qualite[] = ['cinema', 'haute', 'fluide']; return Q[Math.min(2, Q.indexOf(this.reg.qualite) + this.cran)] }
+  get qualite(): Qualite { return QUALITES[Math.min(QUALITES.length - 1, QUALITES.indexOf(this.reg.qualite) + this.cran)] }
   /** le joueur choisit sa qualité : on repart d'elle, au plus haut */
   choisit() { this.cran = 0; this.def.neuf(); this.taille(); this.images() }
   private vierge(): Bilan { return { chute: [false, false], mort: [false, false] } }
@@ -61,7 +61,7 @@ export class Partie {
   }
   images() { this.im = new Image(this.r, this.scene, this.cam, this.qualite, false, this.arene); this.imCine = this.qualite === 'fluide' ? this.im : new Image(this.r, this.scene, this.cam, this.qualite, true, this.arene); this.taille(); this.teinte() }
   teinte() { this.im.regle(this.arene); this.imCine.regle(this.arene) }
-  taille() { const q = this.qualite, p = Math.min(devicePixelRatio, q === 'cinema' ? 2 : q === 'haute' ? 1.35 : .9), e = this.echelle * Math.min(1, Math.sqrt(3.5e6 / (innerWidth * innerHeight * p * p))); this.im?.definition(e); this.imCine?.definition(e) /* l'image garde la taille de l'écran ; la scène est calculée sur 3,5 millions de points au plus, puis reconstituée */; Pelage.qualite = q; this.r.setPixelRatio(p); this.r.setSize(innerWidth, innerHeight); this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix() }
+  taille() { const q = this.qualite, p = Math.min(devicePixelRatio, belle(q) ? 2 : q === 'haute' ? 1.35 : .9), e = this.echelle * Math.min(1, Math.sqrt((q === 'ultra' ? 8.4e6 : 3.5e6) / (innerWidth * innerHeight * p * p))); this.im?.definition(e); this.imCine?.definition(e) /* l'image garde la taille de l'écran ; la scène est calculée sur 3,5 millions de points au plus (8,4 en ultra : toute la 4K), puis reconstituée */; Pelage.qualite = q; this.r.setPixelRatio(p); this.r.setSize(innerWidth, innerHeight); this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix() }
   async temps(a: NomAmbiance) { await this.arene.changer(a); this.def.calme(); mouille.value = ({ pluie: 1, neige: .35, plomb: .25 } as Record<string, number>)[a] ?? 0; this.son.ambiance(a); this.teinte() }
   /** rend la mémoire graphique des anciens personnages, sauf ce qui sert encore à l'écran (modèles partagés) */
   private vide(vieux: Object3D[]) {

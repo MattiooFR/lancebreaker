@@ -73,16 +73,16 @@ export class OmbreDeuxCadres extends ShadowBaseNode {
 
   constructor(readonly soleil: DirectionalLight, q: Qualite) {
     super(soleil)
-    const tp = q === 'cinema' ? 4096 : q === 'haute' ? 3072 : 2048, tl = q === 'fluide' ? [2048, 3072] : [3072, 6144]
-    this.pasLoin = q === 'cinema' ? 3 : q === 'haute' ? 5 : 9
+    const tp = q === 'ultra' ? 8192 : q === 'cinema' ? 4096 : q === 'haute' ? 3072 : 2048, tl = q === 'fluide' ? [2048, 3072] : q === 'ultra' ? [4096, 8192] : [3072, 6144]
+    this.pasLoin = q === 'ultra' ? 2 : q === 'cinema' ? 3 : q === 'haute' ? 5 : 9
     const cree = (p: Porteur, l: number, h: number, biais: number, nBiais: number, calque: number) => {
       const s = soleil.shadow.clone() as DirectionalLightShadow; s.mapSize.set(l, h); s.bias = biais; s.normalBias = nBiais; s.camera = new OrthographicCamera(-7, 7, 7, -7, 1, 200) as never; s.camera.layers.enable(calque)
       p.shadow = s; return s
     }
     cree(this.pres, tp, tp, -0.00008, 0.012, CALQUE_PRES)
     const l = cree(this.loin, tl[0], tl[1], -0.00022, 0.045, CALQUE_LOIN); l.autoUpdate = false; l.needsUpdate = true
-    ;(this.pres.shadow as Noeud).filterNode = filtre(this.cadrePres as never, this.profPres, this.ouverture, 0.006, 0.32, q === 'fluide' ? 6 : 12)
-    ;(this.loin.shadow as Noeud).filterNode = filtre(this.cadreLoin as never, this.profLoin, this.ouverture, 0.035, 0.5, q === 'fluide' ? 5 : 8)
+    ;(this.pres.shadow as Noeud).filterNode = filtre(this.cadrePres as never, this.profPres, this.ouverture, 0.006, 0.32, q === 'fluide' ? 6 : q === 'ultra' ? 16 : 12)
+    ;(this.loin.shadow as Noeud).filterNode = filtre(this.cadreLoin as never, this.profLoin, this.ouverture, 0.035, 0.5, q === 'fluide' ? 5 : q === 'ultra' ? 10 : 8)
     this.nPres = shadow(this.pres, this.pres.shadow); this.nLoin = shadow(this.loin, this.loin.shadow)
   }
 

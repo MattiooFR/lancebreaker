@@ -4,7 +4,7 @@
  */
 import { BufferAttribute, DataTexture, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, Color, type Camera, type PerspectiveCamera, type Vector3 } from 'three/webgpu'
 import { chemin, hasard, paquet, t, type Noeud } from './outils'
-import { U, type Qualite } from './etat'
+import { U, belle, type Qualite } from './etat'
 import { grain } from './soleil'
 import type { Place } from './enceinte'
 
@@ -49,14 +49,14 @@ export class Foule {
     const f = new Foule(); f.trame = await trame
     const cour = places.filter((p) => p.cour !== undefined), pub = places.filter((p) => p.cour === undefined)
     const garde = q === 'fluide' ? 0.62 : 1, r = hasard(5)
-    f.seuil.value = q === 'cinema' ? 21 : q === 'haute' ? 16 : 10
+    f.seuil.value = q === 'ultra' ? 46 : q === 'cinema' ? 21 : q === 'haute' ? 16 : 10
     await Promise.all([f.planche('foule', pub.filter(() => r() < garde), q), f.planche('cour', cour, q)])
     return f
   }
 
   private async planche(nom: string, places: Place[], q: Qualite): Promise<void> {
     const [coul, rel, fiches] = await Promise.all([
-      paquet(`${nom}-c.webp`, `${nom}-a.webp`, { srgb: true, repete: false, aniso: 2, reduction: q === 'fluide' ? 2 : 1 }), paquet(`${nom}-n.avif`, `${nom}-v.webp`, { repete: false, aniso: 2 }),
+      paquet(`${nom}-c.webp`, `${nom}-a.webp`, { srgb: true, repete: false, aniso: q === 'ultra' ? 8 : 2, reduction: q === 'fluide' ? 2 : 1 }), paquet(`${nom}-n.avif`, `${nom}-v.webp`, { repete: false, aniso: 2 }),
       fetch(chemin(`${nom}.json`)).then((x) => x.json()) as Promise<Fiche[]>,
     ])
     const n = fiches.length, d = new Float32Array(9 * n * 4), larg: [number, number, number][] = []
@@ -98,7 +98,7 @@ export class Foule {
     const geo = grille(1, 1); pose(geo, [lieu, info, cadre]); geo.instanceCount = N
     const mat = this.matiere(coul, rel, data, nom === 'cour', false), m = new Mesh(geo, mat); this.jeter.push(mat, geo)
     m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.name = nom; m.renderOrder = 2; this.mailles.push(m); this.nombre += N
-    const gp = q === 'cinema' ? grille(34, 48) : q === 'haute' ? grille(28, 40) : grille(16, 24), M = Math.min(N, q === 'cinema' ? 420 : 280)
+    const gp = belle(q) ? grille(34, 48) : q === 'haute' ? grille(28, 40) : grille(16, 24), M = Math.min(N, q === 'ultra' ? 900 : q === 'cinema' ? 420 : 280)
     const attributs = pose(gp, [new Float32Array(M * 4), new Float32Array(M * 4), new Float32Array(M * 4)]); attributs.forEach((a) => a.setUsage(DynamicDrawUsage)); gp.instanceCount = 0
     const mp = this.matiere(coul, rel, data, nom === 'cour', true), v = new Mesh(gp, mp); this.jeter.push(mp, gp)
     v.frustumCulled = false; v.castShadow = false; v.receiveShadow = true; v.name = `${nom}-pres`; v.renderOrder = 1; this.mailles.push(v); this.pres.push({ places: [lieu, info, cadre], attributs, geo: gp, max: M })
