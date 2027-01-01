@@ -67,7 +67,7 @@ export class Partie {
     const { r, arene } = this, P = new Programmes(r), gens = this.equipe(a, b), souffle = (ms: number) => new Promise(z => setTimeout(z, ms)) /* la jauge se redessine */; P.suivi = k => dit('', .55 + .15 * k); this.images(); await souffle(20)
     this.cam.position.set(0, 2, 8); this.cam.updateMatrixWorld(); arene.maj(.016, 0, this.cam, this.oc); P.blanc(() => this.imCine.rend(), this.scene)
     await gens; dit('On lace les heaumes'); await souffle(20); /* chacun à sa place, pour que les tissus partent de là */ this.anime(this.j, .016); P.blanc(() => { for (const x of new Set([this.imCine, this.im])) x.rend() }, this.scene); P.suivi = k => dit('', .7 + .3 * k); await P.attend()
-    /* ce que le blanc a laissé vide : l'ombre lointaine, rarement redessinée, la photo de l'arène dans l'acier, la mémoire de l'anticrénelage */ arene.passage(true); refaitReflets(r); this.im.oublie(); this.imCine.oublie()
+    /* ce que le blanc a laissé vide : l'ombre lointaine, rarement redessinée, la photo de l'arène dans l'acier, la mémoire de l'anticrénelage */ arene.passage(true); refaitReflets(r); this.imCine.oublie(); if (this.im !== this.imCine) this.im.range() /* la vue du casque ne sert qu'à la première charge */
   }
   images() { this.im = new Image(this.r, this.scene, this.cam, this.qualite, false, this.arene); this.imCine = this.qualite === 'fluide' ? this.im : new Image(this.r, this.scene, this.cam, this.qualite, true, this.arene, this.im); this.taille(); this.teinte() }
   teinte() { this.im.regle(this.arene); this.imCine.regle(this.arene) }
