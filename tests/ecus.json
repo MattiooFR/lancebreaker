@@ -1,0 +1,19 @@
+{
+  "armes": [
+    "plein sanglier #1f5b34 #e6e3da #e6e3da",
+    "coupe croix #e6e3da #17161a #a11d1b",
+    "losange licorne #5b2160 #e6e3da #e6e3da",
+    "chevron tour #c4591a #17161a #e6e3da",
+    "ecartele aigle #1f3f86 #e6e3da #d9a227",
+    "plein corbeau #17161a #17161a #d9a227"
+  ],
+  "fichiers": {
+    "ecus.png": "29b18ef3b21603ae4cafaf3048f65a221a8a90abb60b4c9b65e89f66a552cd0f",
+    "meuble-sanglier.webp": "6853aa7a33c64a0432148560cb35731bb30f20c70e41b151da4c6b1a4906da3c",
+    "meuble-croix.webp": "a4d662078f86b09086d160f16ddfd07d6b22bb9357e1718b55eb907c3e3b0475",
+    "meuble-licorne.webp": "eefd8aa35d8ff29b8fc4384c47fe089beba12e46413501ce7e9ce45b5c035da2",
+    "meuble-tour.webp": "599eb955f3e71f4e34ec88c198782283ebd710a66b00758252c13e53a8ff3e8a",
+    "meuble-aigle.webp": "b2b53a78b150f7125ac4d8e5d61c46b0cd4261f5c235efe6275b40473427150a",
+    "meuble-corbeau.webp": "26c3e1a967dd4f1f79787886be89f95940e76d26dfceef8ac1ea8c3668774e6c"
+  }
+}
