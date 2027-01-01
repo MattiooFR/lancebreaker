@@ -65,7 +65,7 @@ export class Partie {
     /* ce que le blanc a laissé vide : l'ombre lointaine, rarement redessinée, la photo de l'arène dans l'acier, la mémoire de l'anticrénelage */ arene.passage(true); refaitReflets(r); this.im.oublie(); this.imCine.oublie()
     this.dessine(.016); await new Promise(z => setTimeout(z, 30)); dit('', 1); r.setAnimationLoop(() => this.image())
   }
-  images() { this.im = new Image(this.r, this.scene, this.cam, this.qualite, false, this.arene); this.imCine = this.qualite === 'fluide' ? this.im : new Image(this.r, this.scene, this.cam, this.qualite, true, this.arene); this.taille(); this.teinte() }
+  images() { this.im = new Image(this.r, this.scene, this.cam, this.qualite, false, this.arene); this.imCine = this.qualite === 'fluide' ? this.im : new Image(this.r, this.scene, this.cam, this.qualite, true, this.arene, this.im); this.taille(); this.teinte() }
   teinte() { this.im.regle(this.arene); this.imCine.regle(this.arene) }
   taille() { const q = this.qualite, p = Math.min(devicePixelRatio, q === 'cinema' ? 2 : q === 'haute' ? 1.35 : .9), e = this.echelle * Math.min(1, Math.sqrt(3.5e6 / (innerWidth * innerHeight * p * p))); this.im?.definition(e); this.imCine?.definition(e) /* l'image garde la taille de l'écran ; la scène est calculée sur 3,5 millions de points au plus, puis reconstituée */; Pelage.qualite = q; this.r.setPixelRatio(p); this.r.setSize(innerWidth, innerHeight); this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix() }
   async temps(a: NomAmbiance) { await this.arene.changer(a); this.def.calme(); mouille.value = ({ pluie: 1, neige: .35, plomb: .25 } as Record<string, number>)[a] ?? 0; this.son.ambiance(a); this.teinte() }
