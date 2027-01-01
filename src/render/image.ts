@@ -21,6 +21,7 @@ function tole(r: WebGPURenderer): RenderTarget {
 }
 /** nom de la passe, pour le chronomètre (scripts/postes.mjs) */
 const nomme = (n: any, nom: string) => { if (n.renderTarget) n.renderTarget.texture.name = nom; return n }
+export const sait = (r: any, passe: any) => { const f = (o: any, g: string, n: number) => typeof o?.[g] === 'function' && o[g].length === n; return r._precompilationState === null && f(r, 'compileAsync', 2) && f(r.lighting, 'getNode', 1) && f(passe, '_setupRenderTarget', 1) && f(passe, 'getMRT', 0) }
 export class Image {
   flou = uniform(.45); net = uniform(4); bokeh = uniform(0); casque = uniform(0); buee = uniform(0); sonne = uniform(0); rouge = uniform(0); noir = uniform(0); ombres = uniform(new Vector3(1, 1, 1)); hautes = uniform(new Vector3(1, 1, 1)); satur = uniform(1.05); contr = uniform(1.10); fente = uniform(1); /** hauteur de l'œil dans l'ouverture */ milieu = uniform(.535); fermee = uniform(1); private p: RenderPipeline; private passe: any; private entree: any = null; private creux: any = null; bande = uniform(0); bouge = uniform(new Vector2()); genre = uniform(0)
   constructor(private r: WebGPURenderer, scene: Scene, cam: PerspectiveCamera, q: Qualite, champ = false, arene: Arene | null = null) {
@@ -67,8 +68,10 @@ export class Image {
     void max; const p = this.p = new RenderPipeline(r); p.outputColorTransform = false; p.outputNode = q === 'fluide' ? vec4(y, 1) : sharpen(nomme(T.convertToTexture(vec4(y, 1)), 'finition'), mix(float(.75), 2, allant), true as any)
   }
   regle(a: Arene) { this.r.toneMappingExposure = a.reglages.exposition; const t = a.reglages.teinte; (this.ombres.value as Vector3).set(...t.ombres); (this.hautes.value as Vector3).set(...t.hautes); this.satur.value = t.saturation; this.contr.value = t.contraste }
+  /** `prepare` tient à des pièces internes de three : si l'une manque ou a changé de forme, rien ne se prépare et l'adversaire se montre tout de suite, comme avant (tests/temps.test.ts échoue quand three les change) */
+  get sait() { return sait(this.r, this.passe) }
   /** demande ensemble les programmes de cette vue pour une scène pas encore montrée ; `suivi` à chacun de prêt. Comme compileAsync de la passe, qui ne dit pas où elle en est */
-  prepare(s: Scene, suivi: () => void): Promise<void> { const { r, passe: p } = this, c = r.getRenderTarget(), m = r.getMRT(); p._setupRenderTarget(r); r.setRenderTarget(p.renderTarget); r.setMRT(p.getMRT()); try { return r.compileAsync(s, p.camera, null, suivi) } finally { r.setRenderTarget(c); r.setMRT(m) } }
+  prepare(s: Scene, suivi: () => void): Promise<void> { const { r, passe: p } = this, c = r.getRenderTarget(), m = r.getMRT(); try { p._setupRenderTarget(r); r.setRenderTarget(p.renderTarget); r.setMRT(p.getMRT()); return r.compileAsync(s, p.camera, null, suivi) } finally { r.setRenderTarget(c); r.setMRT(m) } }
   /** part de la définition à laquelle la scène est calculée ; l'image finale, elle, reste à la taille de l'écran */
   definition(e: number) { this.passe.setResolutionScale(e); this.entree?.setResolutionScale(e); if (this.creux) this.creux.resolutionScale = .5 * e }
   rend() { this.p.render() }

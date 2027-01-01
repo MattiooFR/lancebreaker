@@ -1,12 +1,13 @@
 // Changer de temps entre deux duels : l'éclairage neuf est versé à la même place (une texture neuve ferait refaire tous les programmes), rien ne garde la lumière du temps d'avant, et l'adversaire n'entre qu'une fois ses programmes prêts.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DataTexture, FloatType, RGBAFormat, Scene, Texture } from 'three/webgpu'
+import { DataTexture, FloatType, PerspectiveCamera, RGBAFormat, Scene, Texture, WebGPURenderer } from 'three/webgpu'
+import { pass } from 'three/tsl'
 
-const lus: string[] = [], lentes = new Map<string, Promise<void>>()
-vi.mock('three/addons/loaders/EXRLoader.js', () => ({ EXRLoader: class { setDataType() { } async loadAsync(u: string) { const n = u.replace(/^.*env-|\.exr$/g, ''); await lentes.get(n); lus.push(n); const x = new DataTexture(new Float32Array(32), 4, 2, RGBAFormat, FloatType); x.name = n; (x.image as any).temps = n; return x } } }))
+const lus: string[] = [], lentes = new Map<string, Promise<void>>(); let sansCompteur = false
+vi.mock('three/addons/loaders/EXRLoader.js', () => ({ EXRLoader: class { setDataType() { } async loadAsync(u: string) { const n = u.replace(/^.*env-|\.exr$/g, ''); await lentes.get(n); lus.push(n); const x = new DataTexture(new Float32Array(32), 4, 2, RGBAFormat, FloatType); x.name = n; (x.image as any).temps = n; if (sansCompteur) Object.defineProperty(x, 'pmremVersion', { get: () => undefined, set() { } }); return x } } }))
 vi.mock('../src/render/arene/ciel', () => ({ litCiel: async () => new Texture() }))
 vi.stubGlobal('location', { search: '' })
-const { Atmosphere } = await import('../src/render/arene/atmosphere'), { Reflets } = await import('../src/render/acier-reflets'), { Partie } = await import('../src/jeu/partie')
+const { Atmosphere } = await import('../src/render/arene/atmosphere'), { Reflets } = await import('../src/render/acier-reflets'), { Partie } = await import('../src/jeu/partie'), { sait } = await import('../src/render/image')
 const ENV = { aube: .8, plomb: .7, pluie: .6, neige: .9, nuit: .9 } as const, TOURS = ['aube', 'neige', 'nuit', 'neige', 'pluie', 'plomb', 'nuit', 'aube', 'aube'] as const
 
 describe('éclairage du temps qu’il fait', () => {
@@ -31,6 +32,23 @@ describe('reflets de l’acier', () => {
     const s = new Scene(), a = new Atmosphere(s, {} as any), vus: string[] = [], r: any = { _precompilationState: null, getPMREMGenerator: () => ({ fromEquirectangular: (e: any) => { vus.push(e.image.temps); return { texture: new Texture() } } }) }, n = new Reflets() as any; let frameId = 0; const dessine = () => n.updateBefore({ renderer: r, scene: s, frameId: ++frameId })
     for (const t of TOURS) { await a.applique(t, ENV[t], Promise.resolve()); const n = vus.length; r._precompilationState = {}; dessine(); expect(vus.length).toBe(n); r._precompilationState = null; dessine(); dessine() }
     expect(vus).toEqual([...TOURS])
+  })
+})
+
+describe('si three change ses pièces internes, le jeu fait comme avant', () => {
+  const moteur = (x: object = {}) => ({ _precompilationState: null, compileAsync(_s: unknown, _c: unknown, _t = null, _p = null) { }, lighting: { getNode(_s: unknown) { } }, ...x }), passe = (x: object = {}) => ({ _setupRenderTarget(_r: unknown) { }, getMRT() { }, ...x })
+  it('three les a toujours ; sinon revoir `sait` et ce qui s’en sert', () => { expect(sait(new WebGPURenderer({ canvas: {} as HTMLCanvasElement }), pass(new Scene(), new PerspectiveCamera()))).toBe(true) })
+  it('une seule manque ou change de forme : rien ne se prépare', async () => {
+    expect(sait(moteur(), passe())).toBe(true); for (const x of [{ _precompilationState: undefined }, { compileAsync: undefined }, { compileAsync(_s: unknown) { } }, { lighting: undefined }, { lighting: {} }]) expect(sait(moteur(x), passe())).toBe(false)
+    for (const x of [{ _setupRenderTarget: undefined }, { _setupRenderTarget() { } }, { getMRT: undefined }]) expect(sait(moteur(), passe(x))).toBe(false)
+    const fait: string[] = [], p = Object.assign(Object.create(Partie.prototype), { vr: { actif: false }, im: { sait: false }, arene: { avant: null, essaie() { fait.push('préparé') } }, habille: async (l: any) => l, temps: async (a: string) => { await p.arene.avant; fait.push(a) }, pose: (_: unknown, c: any) => { fait.push(c.nom) } }); await p.recoit('nuit', { nom: 'Roi' }); expect(fait).toEqual(['nuit', 'Roi'])
+  })
+  it('sans le compteur de l’éclairage, une texture neuve à chaque temps, et l’acier la suit', async () => {
+    sansCompteur = true; try {
+      const s = new Scene(), a = new Atmosphere(s, {} as any), vues = new Set<unknown>(), photos: string[] = [], rendues: string[] = [], r: any = { _precompilationState: null, getPMREMGenerator: () => ({ fromEquirectangular: (e: any) => { photos.push(e.image.temps); return { texture: new Texture() } } }) }, n = new Reflets() as any; let frameId = 0
+      for (const t of TOURS) { await a.applique(t, ENV[t], Promise.resolve()); const e = s.environment as any; expect(vues.has(e)).toBe(false); vues.add(e); expect(e.image.temps).toBe(t); e.addEventListener('dispose', () => rendues.push(t)); n.updateBefore({ renderer: r, scene: s, frameId: ++frameId }) }
+      expect(photos).toEqual([...TOURS]); expect(rendues).toEqual(TOURS.slice(0, -1))
+    } finally { sansCompteur = false }
   })
 })
 

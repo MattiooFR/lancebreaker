@@ -57,8 +57,10 @@ export class Atmosphere {
     const n = ++this.demande, [ciel, e] = await Promise.all([litCiel(nom, this.renderer), this.lit(`env-${nom}.exr`), avec])
     if (n !== this.demande) { ciel.dispose(); e.dispose(); return false }
     this.ciel?.dispose(); this.ciel = ciel
-    if (this.eclairage) { const x = allege(this.eclairage); x.image = e.image; x.needsUpdate = x.needsPMREMUpdate = true }   // les reflets que three en tire sont recalculés à la même place
-    else { e.mapping = EquirectangularReflectionMapping; this.scene.environment = this.eclairage = e }
+    const x = this.eclairage && allege(this.eclairage), v = x?.pmremVersion ?? 0
+    if (x) { x.image = e.image; x.needsUpdate = x.needsPMREMUpdate = true }   // les reflets que three en tire sont recalculés à la même place
+    // c'est ce compteur interne de three qui le lui dit : s'il ne bouge plus, une texture neuve à chaque temps, comme avant
+    if (!x || !(x.pmremVersion > v)) { x?.dispose(); e.mapping = EquirectangularReflectionMapping; this.scene.environment = this.eclairage = e }
     this.scene.environmentIntensity = env
     if (this.noeud) { this.noeud.value = ciel; return true }
     this.noeud = texture(ciel)

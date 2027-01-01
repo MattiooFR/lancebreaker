@@ -88,7 +88,7 @@ export class Partie {
   private avenir: Promise<unknown> | null = null; private ebauche: Scene | null = null
   /** une ébauche de la scène à venir, jamais dessinée : three garde les programmes qu'elle demande et la vraie scène, qui demande les mêmes, les trouve faits */
   private async apprete(a: NomAmbiance, n: Camp | null, suivi: () => void) {
-    if (this.vr.actif) return // le casque a sa propre vue
+    if (this.vr.actif /* le casque a sa propre vue */ || !this.im.sait) return
     const { r, scene, arene, camps: [, lui] } = this, S = new Scene(), avant: [Object3D, boolean, boolean][] = []; S.environment = scene.environment; S.fogNode = scene.fogNode; let P: Promise<unknown> | undefined
     await arene.essaie(a, () => {
       S.children = n ? [...scene.children.filter(o => o !== lui.c.groupe && o !== lui.m.groupe), n.c.groupe, n.m.groupe] : [...scene.children]
