@@ -15,10 +15,16 @@ test('à blanc, les programmes sont demandés ensemble, sauf les reflets du ciel
 })
 test('three reprend la main même si le dessin échoue', () => { const c = carte(), P = new Programmes(c.r); expect(() => P.blanc(() => { throw new Error('raté') })).toThrow('raté'); c.dessine('sang'); expect(c.vus).toEqual(['sang à la file']) })
 test('on attend tous les programmes, et la part faite avance', async () => {
-  vi.useFakeTimers(); const c = carte(), P = new Programmes(c.r), parts: number[] = []; let fini = false; P.blanc(() => { for (const n of 'abcd') c.dessine(n) }); void P.attend(k => parts.push(k)).then(() => { fini = true })
-  for (const f of c.finis) { expect(fini).toBe(false); f(); await vi.advanceTimersByTimeAsync(110) } expect(fini).toBe(true); expect(parts).toEqual([0, .25, .5, .75])
+  vi.useFakeTimers(); const c = carte(), P = new Programmes(c.r), parts: number[] = []; let fini = false; P.suivi = k => parts.push(k); P.blanc(() => { for (const n of 'abcd') c.dessine(n) }); void P.attend().then(() => { fini = true })
+  for (const f of c.finis) { expect(fini).toBe(false); f(); await vi.advanceTimersByTimeAsync(1) } expect(fini).toBe(true); expect(parts).toEqual([.25, .5, .75, 1])
 })
 test('un programme qui ne vient jamais ne bloque pas le jeu', async () => { vi.useFakeTimers(); const c = carte(), P = new Programmes(c.r); let fini = false; P.blanc(() => { c.dessine('a'); c.dessine('b') }); c.finis[0](); void P.attend().then(() => { fini = true }); await vi.advanceTimersByTimeAsync(19000); expect(fini).toBe(false); await vi.advanceTimersByTimeAsync(2000); expect(fini).toBe(true) })
+test('trois programmes à la fois pour Firefox, chacun avec sa propre description ; ce qui reste part à la fin', async () => {
+  vi.useFakeTimers(); const finis: (() => void)[] = [], vus: string[] = [], proto = { createRenderPipelineAsync(d: { label: string, multisample: { count: number } }) { vus.push(d.label + d.multisample.count); return new Promise<void>(z => finis.push(z)) } }, device = Object.create(proto) as typeof proto, d = { label: '', multisample: { count: 0 } }
+  const backend = { device, createRenderPipeline(o: { material: { name: string } }, p: Promise<void>[]) { d.label = o.material.name; d.multisample.count++; p.push(device.createRenderPipelineAsync(d)); d.label = '' } }, P = new Programmes({ backend, _nodes: { nodeFrame: { update() { } } } } as unknown as WebGPURenderer, 3)
+  P.blanc(() => { for (const name of 'abcdef') (backend as any).createRenderPipeline({ material: { name } }, null) }); let fini = false; void P.attend().then(() => { fini = true }); expect(vus).toEqual(['a1', 'b2', 'c3'])
+  finis[1](); await vi.advanceTimersByTimeAsync(1); expect(vus).toEqual(['a1', 'b2', 'c3', 'd4']); await vi.advanceTimersByTimeAsync(21000); expect(fini).toBe(true); expect(vus).toEqual(['a1', 'b2', 'c3', 'd4', 'e5', 'f6']); expect(Object.keys(device)).toEqual([])
+})
 test('à blanc, tout ce que porte la scène est montré puis rangé comme avant ; une lampe éteinte le reste', () => {
   const c = carte(), P = new Programmes(c.r), scene = new Scene(), lame = new Mesh(), lampe = new PointLight(), vu: boolean[][] = []; lame.visible = lampe.visible = false; scene.add(lame, lampe)
   P.blanc(() => { vu.push([lame.visible, lame.frustumCulled, lampe.visible, toutMontre]) }, scene); expect(vu).toEqual([[true, false, false, true]]); expect([lame.visible, lame.frustumCulled, lampe.visible, toutMontre]).toEqual([false, true, false, false])
