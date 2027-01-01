@@ -8,6 +8,8 @@ export let toutMontre = false
 export class Programmes {
   private L: Promise<void>[] = []; private prets = 0; /** dernière avancée */ private t = 0
   constructor(private r: WebGPURenderer) { }
+  /** tout repose sur trois pièces internes de three : si l'une manque ou a changé, le jeu démarre sans dessin à blanc, comme avant (tests/programmes.test.ts échoue quand three change de version) */
+  static possible(r: WebGPURenderer) { const x = r as any, f = (g: unknown, n: number) => typeof g === 'function' && g.length === n; return f(x.backend?.createRenderPipeline, 2) && f(x._pipelines?.isReady, 1) && f(x._nodes?.nodeFrame?.update, 1) }
   /**
    * Dessine à blanc : chaque programme nouveau est demandé sans attendre, et ce qui n'a pas encore le sien n'est pas dessiné. Rien à lister : une matière ajoutée plus tard est prise avec les autres.
    * `scene` : tout ce qu'elle porte est montré le temps du dessin, même caché ou hors champ, pour que rien ne se fabrique en plein jeu (épée, éclats, sang…).
@@ -18,7 +20,7 @@ export class Programmes {
     /* une lampe éteinte le reste : allumée, elle changerait tous les programmes */ scene?.traverse(x => { const o = x as LOD; if ((x as any).isLight) return; avant.push([o, o.visible, o.frustumCulled, o.autoUpdate]); o.visible = true; o.frustumCulled = o.autoUpdate = false }); toutMontre = !!scene
     B.createRenderPipeline = (o: any, p: Promise<void>[] | null) => {
       if (p || /^PMREM/.test(o.material.name)) return fait.call(B, o, p)
-      const q: Promise<void>[] = []; fait.call(B, o, q); for (const x of q) this.L.push(x.then(() => { this.prets++ }))
+      const q: Promise<void>[] = []; try { fait.call(B, o, q) } catch { return fait.call(B, o, p) /* refusé ensemble : à la file */ } for (const x of q) this.L.push(x.then(() => { this.prets++ }))
     }
     try { dessin(); this.t = performance.now() } finally {
       /* ce qui ne se dessine qu'une fois par image (la scène, pour three) sera bien redessiné au prochain dessin */ (this.r as any)._nodes.nodeFrame.update(0)

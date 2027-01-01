@@ -1,5 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { Mesh, PointLight, Scene, type WebGPURenderer } from 'three/webgpu'
+import { Mesh, NodeFrame, PointLight, REVISION, Scene, WebGPURenderer } from 'three/webgpu'
+// @ts-expect-error : pièce interne, sans types
+import Pipelines from 'three/src/renderers/common/Pipelines.js'
 import { Programmes, toutMontre } from '../src/render/programmes'
 /** fausse carte graphique : `dessine(nom)` demande un programme comme le fait three ; `finis` les termine */
 function carte() {
@@ -20,4 +22,15 @@ test('un programme qui ne vient jamais ne bloque pas le jeu', async () => { vi.u
 test('à blanc, tout ce que porte la scène est montré puis rangé comme avant ; une lampe éteinte le reste', () => {
   const c = carte(), P = new Programmes(c.r), scene = new Scene(), lame = new Mesh(), lampe = new PointLight(), vu: boolean[][] = []; lame.visible = lampe.visible = false; scene.add(lame, lampe)
   P.blanc(() => { vu.push([lame.visible, lame.frustumCulled, lampe.visible, toutMontre]) }, scene); expect(vu).toEqual([[true, false, false, true]]); expect([lame.visible, lame.frustumCulled, lampe.visible, toutMontre]).toEqual([false, true, false, false])
+})
+/** ce que three range dans le moteur une fois la carte graphique ouverte */
+const moteur = (x: object = {}) => ({ backend: { createRenderPipeline(_o: unknown, _p: unknown) { } }, _pipelines: { isReady(_o: unknown) { } }, _nodes: { nodeFrame: { update(_d: unknown) { } } }, ...x }) as unknown as WebGPURenderer
+test('sans ces pièces de three, ou avec une autre forme, pas de dessin à blanc', () => {
+  expect(Programmes.possible(moteur())).toBe(true); for (const x of [{ backend: {} }, { backend: undefined }, { backend: { createRenderPipeline(_o: unknown) { } } }, { _pipelines: {} }, { _nodes: {} }, { _nodes: undefined }]) expect(Programmes.possible(moteur(x))).toBe(false)
+})
+test('un programme refusé ensemble est demandé à la file', () => { const vus: string[] = [], r = { backend: { createRenderPipeline(_o: unknown, p: unknown) { if (p) throw new Error('autre forme'); vus.push('à la file') } }, _nodes: { nodeFrame: { update() { } } } } as unknown as WebGPURenderer, P = new Programmes(r); P.blanc(() => { (r as any).backend.createRenderPipeline({ material: { name: 'acier' } }, null) }); expect(vus).toEqual(['à la file']) })
+test('three a toujours les pièces internes dont le blanc se sert', () => {
+  const f = (o: any, n: string) => [typeof o[n], o[n]?.length], b = (new WebGPURenderer({ canvas: {} as HTMLCanvasElement }) as any).backend
+  expect(f(b, 'createRenderPipeline')).toEqual(['function', 2]); expect(f(Pipelines.prototype, 'isReady')).toEqual(['function', 1]); expect(f(NodeFrame.prototype, 'update')).toEqual(['function', 1])
+  expect(REVISION, 'three a changé de version : lancer scripts/programmes.mjs sur le jeu construit (tout doit être prêt avant le départ), comparer une image, puis mettre ce numéro à jour').toBe('188')
 })
