@@ -11,7 +11,7 @@ export type Fin = 'plein' | 'ailleurs' | 'injoignable' | 'parti'
 export interface Suites { /** quelqu'un arrive, part, change de tenue ou se dit prêt */ change(): void; combat(c: Combat, hote: boolean): void; /** le combat en cours ne peut pas continuer */ rompu(): void; octets(a: Uint8Array): void; fini(f: Fin): void }
 export class Salon {
   moi: Fiche; autre: Fiche | null = null; /** l'autre est relié en ce moment */ present = false; /** relié au salon */ relie = false; code: string
-  private ws: WebSocket | null = null; private rang = 0; private hote = false; private essais = 0; private mort = false; private id = pid(); private pair: Peer | null = null; private pairDe = ''; private passe = 0; private pouls = 0; private muets = 0; private retard = 0; private vieCombat = ''
+  private ws: WebSocket | null = null; private rang = 0; private hote = false; private essais = 0; private mort = false; private id = pid(); private pair: Peer | null = null; private pairDe = ''; private passe = 0; private pouls = 0; private muets = 0; /** appels abandonnés sans réponse */ private laches = 0; private retard = 0; private vieCombat = ''
   /** `neuf` : on ouvre le salon ; si le code est déjà pris, on en tire un autre */
   constructor(code: string, private neuf: boolean, moi: Omit<Fiche, 'vie' | 'manche' | 'pret' | 'combat'>, private on: Suites) { this.code = code; this.moi = { ...moi, vie: jeton().slice(0, 36), manche: 0, pret: 0, combat: null }; this.ouvre() }
   /** numéro du prochain combat */ get prochain() { return Math.max(this.moi.manche, this.autre?.manche ?? 0) + 1 }
@@ -19,18 +19,20 @@ export class Salon {
   /** les messages du combat passent sans détour par le salon */ get direct() { return !!this.pair?.live }
   private ouvre() {
     const w = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${new URL('ws/', location.href).pathname}${this.code}?pid=${this.id}&neuf=${+this.neuf}`); w.binaryType = 'arraybuffer'
-    /* une page figée pendant un chargement n'est pas une ligne coupée : on compte les questions sans réponse, pas les secondes (28/12/2026) */
-    w.onopen = () => { this.muets = 0; clearInterval(this.pouls); this.pouls = window.setInterval(() => { if (this.muets++ > 3) w.close(); else if (w.readyState === 1) w.send('p') }, 3000) }
+    /* une page figée pendant un chargement n'est pas une ligne coupée : on compte les questions sans réponse, pas les secondes (28/12/2026). On compte dès l'appel : passé pendant une coupure, il peut rester en suspens bien après le retour du réseau. Et on rappelle sans attendre `onclose`, que Chrome ne donne qu'au bout d'une minute quand plus rien ne répond (31/12/2026) */
+    w.onopen = () => { this.muets = 0 }; this.muets = 0; clearInterval(this.pouls); this.pouls = window.setInterval(() => { if (this.muets++ > 3) { if (!w.readyState) this.laches++; w.close(); perdue(0) } else if (w.readyState === 1) w.send('p') }, 3000)
     w.onmessage = e => { if (w !== this.ws || this.mort) return; this.muets = 0; if (e.data instanceof ArrayBuffer) { this.on.octets(new Uint8Array(e.data)); return } const s = e.data as string; if (s === 'q') return; try { if (s[0] === '>') this.entend(JSON.parse(s.slice(1))); else this.serveur(JSON.parse(s)) } catch { /* message abîmé */ } }
-    w.onclose = e => {
-      if (w !== this.ws || this.mort) return; clearInterval(this.pouls); this.relie = false; if (e.code === 4001) { this.plein(); return } if (e.code === 4002) { this.arrete('ailleurs'); return }
-      if (++this.essais > 10) { this.arrete('injoignable'); return } this.on.change(); setTimeout(() => { if (!this.mort && w === this.ws) this.ouvre() }, Math.min(2500, 300 * this.essais))
-    }
+    const perdue = (code: number) => {
+      if (w !== this.ws || this.mort) return; this.ws = null; clearInterval(this.pouls); this.relie = false; if (code === 4001) { this.plein(); return } if (code === 4002 && !this.laches) { this.arrete('ailleurs'); return }
+      /* un appel abandonné peut arriver au salon après celui qui a réussi, et prendre sa place : ce n'est pas un autre onglet, on la reprend */ if (code === 4002) this.laches--
+      /* seize secondes d'essais pour entrer ; pour retrouver un salon où l'on était, deux minutes et demie, le temps qu'une box redémarre : l'autre attend, et le combat avec lui */
+      if (++this.essais > (this.rang ? 65 : 10)) { this.arrete('injoignable'); return } this.on.change(); setTimeout(() => { if (!this.mort && !this.ws) this.ouvre() }, Math.min(2500, 300 * this.essais))
+    }; w.onclose = e => perdue(e.code)
   }
   /** complet ; pour un salon qu'on ouvrait, le code était déjà pris : un autre */
   private plein() { if (!this.neuf) { this.arrete('plein'); return } clearInterval(this.pouls); const w = this.ws; this.code = nouveauCode(); this.ouvre(); w?.close() }
   private serveur(m: { k: string; moi?: number; ids?: number[] }) {
-    if (m.k === 'plein') { this.plein(); return } if (m.k === 'ailleurs') { this.arrete('ailleurs'); return } if (m.k !== 'salon' || !Array.isArray(m.ids)) return; this.essais = 0; this.relie = true; this.neuf = false; this.rang = m.moi ?? 0; const la = m.ids.length > 1; this.hote = Math.min(...m.ids) === this.rang; if (la) this.dis(); if (la !== this.present && !la) this.present = false; this.on.change()
+    if (m.k === 'plein') { this.plein(); return } if (m.k === 'ailleurs') { /* sinon, la fermeture suit */ if (!this.laches) this.arrete('ailleurs'); return } if (m.k !== 'salon' || !Array.isArray(m.ids)) return; this.essais = 0; this.relie = true; this.neuf = false; this.rang = m.moi ?? 0; const la = m.ids.length > 1; this.hote = Math.min(...m.ids) === this.rang; if (la) this.dis(); if (la !== this.present && !la) this.present = false; this.on.change()
   }
   /** ce que dit l'autre joueur */
   private entend(m: { k: string; f?: unknown; d?: Signal; n?: number }) {
