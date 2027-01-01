@@ -66,7 +66,7 @@ export class Partie {
   /** rend la mémoire graphique des anciens personnages, sauf ce qui sert encore à l'écran (modèles partagés) */
   private vide(vieux: Object3D[]) {
     const garde = new Set<unknown>(), pieces = (o: any) => [o.geometry, o.skeleton, ...(Array.isArray(o.material) ? o.material : [o.material]), o.customDepthMaterial].filter(x => x?.dispose)
-    this.scene.traverse(o => pieces(o).forEach(x => garde.add(x))); for (const g of vieux) g.traverse(o => { for (const x of pieces(o)) if (!garde.has(x)) { garde.add(x); x.dispose() } })
+    this.scene.traverse(o => pieces(o).forEach(x => garde.add(x))); for (const g of vieux) g.traverse(o => { for (const x of pieces(o)) if (!garde.has(x)) { garde.add(x); x.dispose() } (o as any).dispatchEvent({ type: 'dispose' }) /* forme et matière partagées : sans ce signal, three garde la pièce et, par son parent, toute l'ancienne tenue, 20 Mo à chaque changement */ })
   }
   /** refait les personnages ; ne remplace les anciens qu'une fois les nouveaux prêts */
   async equipe(a: Look | null, b: Look | null) {
