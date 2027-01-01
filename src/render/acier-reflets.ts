@@ -17,6 +17,7 @@ class Photo {
     const c = e.uuid + (a ? 'a' : ''); if (c !== this.cle) { this.cle = c; this.attente = a ? 14 : -1; this.ciel(r, s); if (a) { this.face = 0; return } } else if (this.attente > 0 && this.face === 7 && --this.attente === 0) this.face = 0 // seconde prise, quand tout le décor est arrivé
     if (a && this.face < 7) this.etape(r, s, a)
   }
+  neuve() { this.cle = ''; this.image = -1 }
   /** première image : le ciel seul, déjà prêt */
   private ciel(r: WebGPURenderer, s: Scene) { this.occupe = true; try { const e = s.environment as any, q = e.isPMREMTexture ? null : (this.pc = (r as any).getPMREMGenerator().fromEquirectangular(e, this.pc ?? undefined)); this.tex = q ? q.texture : e; this.gain = s.environmentIntensity } finally { this.occupe = false } }
   /** ensuite l'arène, une face par image au plus, puis le flou : aucune image ne porte tout le travail */
@@ -36,6 +37,8 @@ class Photo {
   }
 }
 const photos = new WeakMap<object, Photo>()
+/** la photo de l'arène est à reprendre depuis le début */
+export const refaitReflets = (r: WebGPURenderer) => photos.get(r)?.neuve()
 export interface Voisin { centre: { value: Vector3 }; axe: { value: Vector3 }; rayon: { value: number }; couleur: { value: Color } }
 /** la monture sous le cavalier : une capsule qui cache le décor dans les reflets */
 export const voisin = (): Voisin => ({ centre: uniform(new Vector3(0, -50, 0)), axe: uniform(new Vector3(0, 0, 1)), rayon: uniform(.36), couleur: uniform(new Color(.05, .03, .02)) })

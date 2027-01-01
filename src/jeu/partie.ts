@@ -14,6 +14,8 @@ import { Effets } from '../render/effets'
 import { FENTE, Image } from '../render/image'
 import { brancheEtoffes } from '../render/tissu-moteur'
 import { mouille } from '../render/acier'
+import { refaitReflets } from '../render/acier-reflets'
+import { Programmes } from '../render/programmes'
 import type { Look } from '../render/apparence'
 import { Definition } from './definition'
 import { Pelage } from '../render/pelage'
@@ -57,7 +59,11 @@ export class Partie {
   async init(div: HTMLElement, a: Look, b: Look, amb: NomAmbiance, dit: (s: string, p: number) => void) {
     const r = this.r = new WebGPURenderer({ antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.xr.enabled = 'xr' in navigator && 'XRGPUBinding' in globalThis /* avant l'ouverture de la carte graphique, sinon le casque la refuse */; div.append(r.domElement); this.taille(); addEventListener('resize', () => this.taille()); await r.init(); brancheEtoffes(r); dit('On dresse les tribunes', .15)
     const [arene, mj, son] = await Promise.all([creerArene(r, this.scene, amb, this.qualite), loadMujoco({ locateFile: () => wasm } as any), creerSon()]); this.arene = arene; arene.passage(true); this.mj = mj; this.son = son; dit('On selle les montures', .55); this.fx = new Effets((x, z) => arene.hauteur(x, z)); this.sg = new Sang((x, z) => arene.hauteur(x, z)); this.sg.pret = true; this.scene.add(this.fx.groupe, this.sg.groupe); this.son.volume.general = this.reg.volume; this.son.tribunes([11, 3, 0], [-13, 3, 0])
-    await this.equipe(a, b); dit('On lace les heaumes', .85); this.images(); this.dessine(.016); await new Promise(z => setTimeout(z, 30)); dit('', 1); r.setAnimationLoop(() => this.image())
+    await this.equipe(a, b); dit('On lace les heaumes', .7); this.images()
+    // première image à blanc : ses programmes se fabriquent ensemble
+    const P = new Programmes(r); P.blanc(() => this.dessine(.016)); await P.attend(k => dit('', .7 + .3 * k))
+    /* ce que le blanc a laissé vide : l'ombre lointaine, rarement redessinée, la photo de l'arène dans l'acier, la mémoire de l'anticrénelage */ arene.passage(true); refaitReflets(r); this.im.oublie(); this.imCine.oublie()
+    this.dessine(.016); await new Promise(z => setTimeout(z, 30)); dit('', 1); r.setAnimationLoop(() => this.image())
   }
   images() { this.im = new Image(this.r, this.scene, this.cam, this.qualite, false, this.arene); this.imCine = this.qualite === 'fluide' ? this.im : new Image(this.r, this.scene, this.cam, this.qualite, true, this.arene); this.taille(); this.teinte() }
   teinte() { this.im.regle(this.arene); this.imCine.regle(this.arene) }
