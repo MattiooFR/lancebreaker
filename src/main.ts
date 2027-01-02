@@ -9,7 +9,7 @@ import { EcranSalon } from './ui/salon'
 import { nomAuHasard, propreLook, propreNom, type Combat } from './net/fiche'
 import { Ligne } from './net/ligne'
 import { nouveauCode, propreCode, Salon, type Fin } from './net/salon'
-import { blason } from './render/blason'
+import { ECUSSON, ecusson } from './render/blason'
 import { LISTE, MORCEAUX, type Morceau } from './sim/modele'
 import { meurt, tranche } from './sim/duel'
 import { IO } from './sim/pose'
@@ -44,8 +44,8 @@ let charge: Promise<void> = Promise.resolve()
 function rival(a: Adversaire) { adv = a; montre(); const P = $('.atelier .pied'); P.classList.add('vient'); const q = charge.then(async () => { if (adv === a) await Promise.all([p.temps(a.temps), p.equipe(null, a.look)]) }), fini = () => { if (adv === a) P.classList.remove('vient') }; charge = q.then(fini, fini); return q }
 /** choisir son adversaire à l'atelier : il se montre avec sa monture */
 async function prend(i: number) { const a = TOURNOI[i], neuf = a !== adv; carr.rang = i; garde('carriere', carr); await (neuf ? rival(a) : charge); if (adv === a && p.phase === 'atelier') p.regarde(1) }
-/** les armes de chacun, peintes comme sur son écu */
-const ecus = () => TOURNOI.forEach(async (a, i) => { const w = 112, h = 134, L = a.look, c = await blason(L.c2 === L.c3 ? { ...L, partition: 'plein' } /* sinon la figure se perd dans la deuxième couleur */ : L, w, h).catch(() => null), o = document.createElement('canvas'), g = o.getContext('2d')!; if (!c) return; o.width = w; o.height = h; const m = 4, x = w - m, y = h - m; g.beginPath(); g.moveTo(m, m); g.quadraticCurveTo(w / 2, m + 9, x, m); g.lineTo(x, h * .46); g.quadraticCurveTo(x, h * .82, w / 2, y); g.quadraticCurveTo(m, h * .82, m, h * .46); g.closePath(); g.save(); g.clip(); g.drawImage(c, 0, 0); g.restore(); g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#c9c3b8'; g.stroke(); ui.querySelectorAll('.rivaux button')[i].replaceChildren(o) })
+/** les armes de chacun, toutes faites par scripts/ecus.mjs : les peindre ici demandait cinq figures de 1024 px, 3,7 Mo, pour des écus de 112 px. Image absente : on les peint. */
+const ecus = async () => { const f = await fetch('etoffes/ecus.png').then(r => r.ok ? r.blob() : null).then(b => b && createImageBitmap(b)).catch(() => null); TOURNOI.forEach(async (a, i) => { const o = f ? document.createElement('canvas') : await ecusson(a.look).catch(() => null); if (!o) return; if (f) { [o.width, o.height] = ECUSSON; o.getContext('2d')!.drawImage(f, -i * o.width, 0) } ui.querySelectorAll('.rivaux button')[i].replaceChildren(o) }) }
 function atelier() { suite = null; document.exitPointerLock?.(); course = 0; compte = false; vuRejeu = false; const change = vaincu; monte(); if (combat) { salon?.abandonne(); combat = null; $('.crie').classList.remove('va') } p.ligne = null; p.pilote = null; p.plan = 'pov'; titre(''); p.replace(); if (change) void rival(adv); p.orbite.cible = 0; p.va('atelier'); p.son.repos(); p.son.musique('menu', 1.5); $('.atelier').classList.add('vu'); $('.hud').classList.remove('vu'); $('.bilan').classList.remove('vu'); $('.passer').classList.remove('vu'); montre(); at?.rend(); salon?.veut(false); if (salon) accueille(); else solitaire(); ecran.rend() }
 function aide() { $('.aide').innerHTML = [[t('Espace'), t('éperonner')], [t('Souris§commande'), t('viser')], [t('Clic gauche'), t('coucher la lance')], [t('Clic droit'), t('se protéger')], [`${lettres.Q} / ${lettres.D}`, t('se pencher')], [lettres.V, t('visière')], ['E', t('descendre de cheval')]].map(([k, q]) => `<span><kbd>${k}</kbd>${q}</span>`).join('') }
 /** les commandes à pied, montrées quand l'épée sort */

@@ -89,6 +89,7 @@ Tous les scripts ouvrent Chrome par `scripts/navigateur.mjs`, qui simule la capt
     node scripts/public.mjs [adresse]           # ce que voit un visiteur : téléphone, sans WebGPU, ordinateur trop lent
     node scripts/extrait.mjs sortie.webm g=11   # filme 24 s de combat pour la carte du site des jeux
     node scripts/fichiers.mjs                   # fichiers manquants, fichiers jamais demandés
+    node scripts/ecus.mjs                       # refait l'image des six écus du menu : après un changement d'armes, de figure ou de dessin
     node scripts/chargement.mjs                 # temps et poids du chargement
     node scripts/lance-ts.mjs scripts/equilibre.ts 3 6 .6   # l'adversaire 3 est-il bien dosé ? 6 combats jusqu'à la mort ; PIED=1 : l'épée seule, DETAIL=1 : coups donnés et parés
 
