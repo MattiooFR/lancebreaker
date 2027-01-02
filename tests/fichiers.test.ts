@@ -66,3 +66,9 @@ test('tous les fichiers du jeu passent par src/fichiers.ts', () => {
   const vus = (readdirSync('src', { recursive: true }) as string[]).filter(f => /\.ts$/.test(f) && !/fichiers\.ts$|essais/.test(f)).filter(f => { const s = readFileSync('src/' + f, 'utf8'); return /\bfetch\(|FileLoader|TextureLoader\(|XMLHttpRequest|(=>|await) import\(/.test(s) || /\.loadAsync\(/.test(s) && !/import \{ Images \}/.test(s) })
   expect(vus).toEqual([])
 })
+test('la page ne reprend que le programme du jeu : un script du portail bloqué ne touche à rien', () => {
+  const code = /<script>([^]*?)<\/script>/.exec(readFileSync('index.html', 'utf8'))![1]; let rate = (_: unknown) => { }, choix = ''; const attentes: (() => void)[] = []
+  new Function('document', 'addEventListener', 'setTimeout', 'fetch', 'location', code)({ querySelectorAll: (s: string) => { choix = s; return [] }, body: {} }, (_: string, f: typeof rate) => { rate = f }, (f: () => void) => attentes.push(f), () => Promise.resolve({ ok: true }), { reload() { } })
+  rate({ target: { tagName: 'SCRIPT', type: '', src: '/accueil/presence.js' } }); expect(attentes).toHaveLength(0)
+  rate({ target: { tagName: 'SCRIPT', type: 'module', src: './code/index.js' } }); expect(attentes).toHaveLength(1); attentes[0](); expect(choix).toBe('script[type=module],link[rel=modulepreload]')
+})
