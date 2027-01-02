@@ -2,8 +2,8 @@
 import { Frustum, Matrix4, type Object3D, PerspectiveCamera, Quaternion, Scene, Sphere, Vector2, Vector3, WebGPURenderer } from 'three/webgpu'
 import loadMujoco from '@mujoco/mujoco'
 import wasm from '@mujoco/mujoco/mujoco.wasm?url'
-import { lus, prends } from '../fichiers'
-import { atelier, cede } from '../cede'
+import { libre, lus, prends } from '../fichiers'
+import { cadence, cede } from '../cede'
 import { Joute, type Cote, type Evt } from '../sim/joute'
 import { MONTURES } from '../sim/allure'
 import { IO } from '../sim/pose'
@@ -76,10 +76,11 @@ export class Partie {
   }
   /** les programmes du décor se fabriquent pendant qu'on habille les cavaliers, le reste ensuite ; rien ne doit se fabriquer plus tard, en plein jeu */
   private async prepare(a: Look, b: Look, dit: (s: string, p?: number) => void) {
-    const apres = ENSEMBLE_SANS_GEL; if (apres) this.camps[1] = { look: structuredClone(b) } as Camp /* la joute, les bannières et les couleurs sont déjà les siennes */; const { r, arene } = this, P = new Programmes(r), gens = this.equipe(a, apres ? null : b), souffle = (ms: number) => new Promise(z => setTimeout(z, ms)) /* la jauge se redessine */; P.suivi = k => dit('', .55 + .15 * k); this.images(); await souffle(20)
+    const apres = ENSEMBLE_SANS_GEL; if (apres) this.camps[1] = { look: structuredClone(b) } as Camp /* la joute, les bannières et les couleurs sont déjà les siennes */; const { r, arene } = this, P = new Programmes(r), gens = this.equipe(a, apres ? null : b), souffle = (ms: number) => new Promise(z => setTimeout(z, ms)) /* la jauge se redessine */; P.suivi = k => dit('', .55 + .15 * k); let blanchi = () => { }; const blancs = new Promise<void>(ok => { blanchi = ok })
+    if (apres) { this.premier = Promise.race([libre(), gens]).then(() => this.vient(b, blancs)) /* dès que la ligne est libre, sans attendre que le joueur soit habillé */; this.son.patience = this.premier.catch(() => { }) } this.images(); await souffle(20)
     this.cam.position.set(0, 2, 8); this.cam.updateMatrixWorld(); arene.maj(.016, 0, this.cam, this.oc); P.blanc(() => this.imCine.rend(), this.scene)
-    await gens; dit('On lace les heaumes'); await souffle(20); /* chacun à sa place, pour que les tissus partent de là */ this.anime(this.j, .016); P.blanc(() => { for (const x of new Set([this.imCine, this.im])) x.rend() }, this.scene); P.suivi = k => dit('', .7 + .3 * k); if (apres) { this.premier = this.vient(b) /* la ligne est libre pendant que la carte graphique travaille */; this.son.patience = this.premier.catch(() => { }) } await P.attend()
-    /* ce que le blanc a laissé vide : l'ombre lointaine, rarement redessinée, la photo de l'arène dans l'acier, la mémoire de l'anticrénelage */ arene.passage(true); refaitReflets(r); this.imCine.oublie(); if (this.im !== this.imCine) this.im.range() /* la vue du casque ne sert qu'à la première charge */; atelier.vu = true
+    await gens; dit('On lace les heaumes'); await souffle(20); /* chacun à sa place, pour que les tissus partent de là */ this.anime(this.j, .016); P.blanc(() => { for (const x of new Set([this.imCine, this.im])) x.rend() }, this.scene); blanchi(); P.suivi = k => dit('', .7 + .3 * k); await P.attend()
+    /* ce que le blanc a laissé vide : l'ombre lointaine, rarement redessinée, la photo de l'arène dans l'acier, la mémoire de l'anticrénelage */ arene.passage(true); refaitReflets(r); this.imCine.oublie(); if (this.im !== this.imCine) this.im.range() /* la vue du casque ne sert qu'à la première charge */; cadence.vu = true
   }
   images() { for (const i of new Set([this.im, this.imCine])) i?.libere(this.avenir ?? this.presentation); this.im = new Image(this.r, this.scene, this.cam, this.qualite, false, this.arene); this.imCine = this.qualite === 'fluide' ? this.im : new Image(this.r, this.scene, this.cam, this.qualite, true, this.arene, this.im); this.taille(); this.teinte() }
   teinte() { this.im.regle(this.arene); this.imCine.regle(this.arene) }
@@ -110,7 +111,7 @@ export class Partie {
   reste(a: NomAmbiance, l: Look) { if (!this.la || this.arene.ambiance !== a || JSON.stringify(this.camps[1].look) !== JSON.stringify(l)) return false; this.venue = {}; this.arene.reste(); return true }
   /** change quand on renonce à celui qui se prépare */ private venue: object | null = null
   /** l'adversaire du premier duel : tenu quand il peut combattre. Ses fichiers et ses programmes viennent pendant qu'on est déjà à l'atelier. */ premier: Promise<void> = Promise.resolve()
-  private async vient(l: Look) { this.depuis = { ...lus, programmes: 0 }; const c = await this.habille(l); await (this.presentation = this.patiente(s => this.presente(c, s))); this.presentation = null; if (this.camps[1].c) this.vide(this.quitte(c)) /* un autre est entré entre-temps */; else this.attendu = c }
+  private async vient(l: Look, /** la scène où il entrera a été dessinée à blanc */ blancs: Promise<unknown>) { this.depuis = { ...lus, programmes: 0 }; const c = await this.habille(l); await blancs; await (this.presentation = this.patiente(s => this.presente(c, s))); this.presentation = null; if (this.camps[1].c) this.vide(this.quitte(c)) /* un autre est entré entre-temps */; else this.attendu = c }
   private presentation: Promise<unknown> | null = null
   /** les programmes et les images d'un cavalier pour la scène qui est à l'écran, avant qu'il y entre : le reste n'a pas changé, inutile de le reprendre */
   private async presente(n: Camp, suivi: () => void) { if (this.vr.actif || !this.im.sait) return; for (const g of [n.c.groupe, n.m.groupe]) for (const i of new Set([this.imCine, this.im])) { const rend = montre(g); let P; try { P = i.prepare(g, suivi, this.scene) } finally { rend() } await P } }

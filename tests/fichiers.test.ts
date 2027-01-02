@@ -79,3 +79,6 @@ test('ligne muette pendant que le programme arrive : la page le dit, puis fait v
   expect(dus.map(d => d[1])).toEqual([5000, 11000]); dus[0][0](); expect(mot.hidden).toBe(false); expect(demandes).toBe(0); dus[1][0](); expect(demandes).toBe(1)
   la = null; /* le programme est là */ dus.forEach(d => d[0]()); expect(demandes).toBe(1)
 })
+test('ligne libre : quand le dernier fichier est là, même s’il a fallu le redemander', async () => {
+  const { prends, libre } = await neuf(); pannes.f1 = ['coupe']; const r = lance(prends, 3); let t = 0; void libre().then(() => { t = s() }); await passe(400); expect(r.length).toBe(2); expect(t).toBe(0); await passe(30000); expect(r.length).toBe(3); expect(t).toBeGreaterThan(r[2]); expect(t).toBeLessThan(r[2] + .3)
+})

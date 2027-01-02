@@ -4,6 +4,7 @@ import { hasard, hasardLook, nomme, TOURNOI, type Adversaire } from './jeu/adver
 import { Partie, type Bilan, type Reglages } from './jeu/partie'
 import { autonome, vrPossible } from './jeu/vr'
 import { Absent, prends, surLigne } from './fichiers'
+import { cadence } from './cede'
 import * as compteur from './jeu/compte'
 import { Atelier } from './ui/atelier'
 import { EcranSalon } from './ui/salon'
@@ -42,10 +43,12 @@ const montre = () => { $('.rival').textContent = nomLui(); $('.mot').textContent
 const score = () => { const [a, c, b] = [...$('.marque').children] as HTMLElement[]; a.textContent = t('Vous'); b.textContent = nomLui(); c.textContent = t('Passe {0}', Math.max(...p.j.cotes.map(q => q.passes)) + 1) }
 /** un seul chargement à la fois : de plusieurs clics rapides, seul le dernier compte. `charge` : ce qu'attend « Entrer en lice » ; `file` : le dernier chargement lancé, même si on y a renoncé */
 let charge: Promise<void> = Promise.resolve(), file = charge, /** dernier bouton pressé : « Entrer en lice » attend parfois l'adversaire, un autre choix fait entre-temps l'annule */ geste = 0
-function rival(a: Adversaire) { adv = a; montre(); const P = $('.atelier .pied'); if (p.reste(a.temps, a.look)) /* resté en lice : la ligne peut être coupée, on part tout de suite */ { P.classList.remove('vient'); return charge = Promise.resolve() } P.classList.add('vient'); const q = file.then(async () => { if (adv === a && !p.reste(a.temps, a.look)) await p.recoit(a.temps, a.look) }), fini = () => { if (charge === c) P.classList.remove('vient') }, c = charge = file = q.then(fini, fini); return q }
+/** la jauge sous « Entrer en lice » : on attend l'adversaire, il n'a plus à ménager la fluidité */
+const jauge = (on: boolean) => { $('.atelier .pied').classList.toggle('vient', on); cadence.presse = on }
+function rival(a: Adversaire) { adv = a; montre(); if (p.reste(a.temps, a.look)) /* resté en lice : la ligne peut être coupée, on part tout de suite */ { jauge(false); return charge = Promise.resolve() } jauge(true); const q = file.then(async () => { if (adv === a && !p.reste(a.temps, a.look)) await p.recoit(a.temps, a.look) }), fini = () => { if (charge === c) jauge(false) }, c = charge = file = q.then(fini, fini); return q }
 /** un clic qui demande l'adversaire l'attend derrière la jauge : à la première visite il arrive après le menu. Faux : un de ses fichiers manque, même redemandé. */
 async function venu() {
-  const P = $('.atelier .pied'); if (!p.la) P.classList.add('vient'); for (let q; q !== charge;) await (q = charge); if (!p.la) await rival(adv).catch(() => { }); if (p.la) { P.classList.remove('vient'); return true } crie(t('Le chargement a échoué. Rechargez la page.')); return false
+  if (!p.la) jauge(true); for (let q; q !== charge;) await (q = charge); if (!p.la) await rival(adv).catch(() => { }); if (p.la) { jauge(false); return true } crie(t('Le chargement a échoué. Rechargez la page.')); return false
 }
 /** entre deux duels, l'adversaire qui se prépare depuis plus d'une seconde s'annonce : son nom bat, comme son écu à l'atelier */
 async function annonce(q: Promise<unknown>) { const e = $('.carton'), s = setTimeout(() => { if (p.phase !== 'atelier') { titre(nomLui(), motLui()); e.classList.add('vient') } }, 1000); try { await q } finally { clearTimeout(s); e.classList.remove('vient'); titre('') } }

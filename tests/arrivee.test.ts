@@ -2,8 +2,8 @@
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
 import { Group, PerspectiveCamera, Scene } from 'three/webgpu'
-const servis = new Map<string, Uint8Array<ArrayBuffer>>()
-vi.mock('../src/fichiers', () => ({ prends: async (u: string) => new Response(servis.get(u)!), lus: { annonces: 0, recus: 0 }, surLigne: () => { }, Absent: Error }))
+const servis = new Map<string, Uint8Array<ArrayBuffer>>(), ligne = { libre: Promise.resolve() }
+vi.mock('../src/fichiers', () => ({ prends: async (u: string) => new Response(servis.get(u)!), lus: { annonces: 0, recus: 0 }, libre: () => ligne.libre, surLigne: () => { }, Absent: Error }))
 vi.mock('../src/render/programmes', () => ({ ENSEMBLE_SANS_GEL: true, sansGel: () => { }, toutMontre: false, Programmes: class { suivi = () => { }; blanc(f: () => void) { f() } async attend() { } } }))
 vi.stubGlobal('location', { search: '' })
 const { Partie } = await import('../src/jeu/partie'), { octets } = await import('../src/formes'), { JOUEUR } = await import('../src/render/apparence')
@@ -20,6 +20,10 @@ const partie = () => {
 const vise = (c: PerspectiveCamera, x: number, z: number) => { c.position.set(3, 1.8, 47); c.lookAt(x, 1.4, z); c.updateMatrixWorld(); c.updateProjectionMatrix() }
 describe('le premier adversaire', () => {
   it('ne retient pas le menu, mais sa tenue compte déjà', async () => { const { p, pret } = partie(); await pret(); expect(p.camps[0].c).toBeTruthy(); expect(p.camps[1].look.nom).toBe('Gontran'); expect(p.camps[1].c).toBeUndefined(); expect(p.la).toBe(false) })
+  it('est demandé dès que la ligne est libre, mais ne prépare ses programmes qu’une fois la scène dessinée', async () => {
+    const { p, habille } = partie(), demandes: string[] = [], fait = p.habille; let joueur = (_: unknown) => { }, ouvre = () => { }; ligne.libre = new Promise(z => { ouvre = z }); p.presente = vi.fn(async () => { }); p.habille = (l: { nom: string }) => { demandes.push(l.nom); return l.nom === 'Vous' ? new Promise(z => { joueur = z }) : fait(l) }
+    const fin = p.prepare(JOUEUR, { ...JOUEUR, nom: 'Gontran' }, rien); await tour(); expect(demandes).toEqual(['Vous']); ouvre(); await tour(); expect(demandes).toEqual(['Vous', 'Gontran']); habille(camp('Gontran')); await tour(); expect(p.presente).not.toHaveBeenCalled(); joueur(camp('Vous')); await fin; await p.premier; expect(p.presente).toHaveBeenCalledOnce(); expect(p.la).toBe(true); ligne.libre = Promise.resolve()
+  })
   it('aller le voir le fait entrer aussitôt, même si sa place est à l’image', async () => { const { p, pret, habille } = partie(); await pret(); habille(camp('Gontran')); await p.premier; expect(p.la).toBe(true); expect(p.camps[1].c).toBeUndefined(); p.regarde(1); expect(p.orbite.cible).toBe(1); expect(p.scene.children).toContain(p.camps[1].c.groupe) })
   it('n’entre pas tant que sa place est à l’image', async () => {
     const { p, pret, habille } = partie(); await pret(); habille(camp('Gontran')); await p.premier; vise(p.cam, 0, -44); expect(p.horsChamp()).toBe(false); vise(p.cam, 9, -44) /* seule son ombre se verrait */; expect(p.horsChamp()).toBe(false); vise(p.cam, 0, 44); expect(p.horsChamp()).toBe(true)
