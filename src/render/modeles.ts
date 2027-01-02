@@ -1,5 +1,6 @@
 // Chargement des modèles et squelettes posés à la main (aucune animation dans les fichiers).
 import { Bone, BufferAttribute, type BufferGeometry, LinearSRGBColorSpace, Matrix4, type Mesh, NoColorSpace, Quaternion, RepeatWrapping, Skeleton, SkinnedMesh, SRGBColorSpace, type Material, type Texture, Vector3 } from 'three/webgpu'
+import { prends } from '../fichiers'
 import { Images } from './images'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -9,7 +10,7 @@ export const image = (f: string, srgb: boolean) => { const k = f + srgb; let p =
 void LinearSRGBColorSpace
 /** géométrie en mètres, dans la pose de repos ; l'ordre des os est celui des données */
 export function geometrie(nom: string, tetes?: Record<string, V3>): Promise<BufferGeometry> {
-  let p = geos.get(nom); if (p) return p; p = gl.loadAsync(`modeles/${nom}.glb`).then(g => {
+  let p = geos.get(nom); if (p) return p; p = prends(`modeles/${nom}.glb`).then(r => r.arrayBuffer()).then(b => gl.parseAsync(b, '')).then(g => {
     let m!: Mesh; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if ((o as Mesh).isMesh) m = o as Mesh }); const s = m as SkinnedMesh, D = new Matrix4(); if (s.isSkinnedMesh) { const b = s.skeleton.bones[0], h = tetes![b.name]; D.makeTranslation(h[0], h[1], h[2]).multiply(s.skeleton.boneInverses[0]) } else D.copy(m.matrixWorld)
     const q = m.geometry, P = q.attributes.position, n = P.count, a = new Float32Array(n * 3), v = new Vector3(); for (let i = 0; i < n; i++) { v.fromBufferAttribute(P as BufferAttribute, i).applyMatrix4(D); a[i * 3] = v.x; a[i * 3 + 1] = v.y; a[i * 3 + 2] = v.z } q.setAttribute('position', new BufferAttribute(a, 3))
     const N = q.attributes.normal, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { v.fromBufferAttribute(N as BufferAttribute, i).normalize(); c[i * 3] = v.x; c[i * 3 + 1] = v.y; c[i * 3 + 2] = v.z } q.setAttribute('normal', new BufferAttribute(c, 3))

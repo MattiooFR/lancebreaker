@@ -1,6 +1,7 @@
 /** Ciel (dôme HDR), éclairage d'environnement et brouillard de hauteur éclairé par le soleil. */
 import { DataTexture, EquirectangularReflectionMapping, HalfFloatType, LinearFilter, Scene, Texture, ClampToEdgeWrapping, RepeatWrapping, type WebGPURenderer } from 'three/webgpu'
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
+import { prends } from '../../fichiers'
 import { allege, chemin, t, type Noeud } from './outils'
 import { U, type NomAmbiance } from './etat'
 import { litCiel } from './ciel'
@@ -46,7 +47,7 @@ export class Atmosphere {
   constructor(private readonly scene: Scene, private readonly renderer: WebGPURenderer) { this.exr.setDataType(HalfFloatType) }
 
   private async lit(f: string): Promise<Texture> {
-    const x = (await this.exr.loadAsync(chemin(f))) as DataTexture
+    const x = this.exr.createDataTexture(await (await prends(chemin(f))).arrayBuffer()) as DataTexture
     x.minFilter = x.magFilter = LinearFilter; x.generateMipmaps = false
     x.wrapS = RepeatWrapping; x.wrapT = ClampToEdgeWrapping; x.needsUpdate = true
     return allege(x)

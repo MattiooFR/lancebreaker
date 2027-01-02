@@ -3,6 +3,7 @@
  * (grille déplacée d'après une carte de profondeur), qui garde son orientation dans l'espace, tourne la tête vers l'action et se fait de l'ombre.
  */
 import { BufferAttribute, DataTexture, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, Color, type Camera, type PerspectiveCamera, type Vector3 } from 'three/webgpu'
+import { prends } from '../../fichiers'
 import { chemin, hasard, paquet, t, type Noeud } from './outils'
 import { U, belle, type Qualite } from './etat'
 import { grain } from './soleil'
@@ -57,7 +58,7 @@ export class Foule {
   private async planche(nom: string, places: Place[], q: Qualite): Promise<void> {
     const [coul, rel, fiches] = await Promise.all([
       paquet(`${nom}-c.webp`, `${nom}-a.webp`, { srgb: true, repete: false, aniso: q === 'ultra' ? 8 : 2, reduction: q === 'fluide' ? 2 : 1 }), paquet(`${nom}-n.avif`, `${nom}-v.webp`, { repete: false, aniso: 2 }),
-      fetch(chemin(`${nom}.json`)).then((x) => x.json()) as Promise<Fiche[]>,
+      prends(chemin(`${nom}.json`)).then((x) => x.json()) as Promise<Fiche[]>,
     ])
     const n = fiches.length, d = new Float32Array(9 * n * 4), larg: [number, number, number][] = []
     fiches.forEach((f, i) => {

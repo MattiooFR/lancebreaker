@@ -1,8 +1,9 @@
 // Dessine un blason (partition + meuble) dans une image, pour l'écu, le caparaçon et la bannière.
+import { prends } from '../fichiers'
 import type { Look, Meuble, Partition } from './apparence'
 const PLACE: Partial<Record<Meuble, [number, number]>> = { lion: [0, 0], aigle: [1, 0], lys: [2, 0], cerf: [3, 0], sanglier: [0, 1], tour: [1, 1], loup: [2, 1], griffon: [3, 1], licorne: [0, 2], croix: [1, 2], rose: [2, 2], corbeau: [3, 2] }
 let planche: Promise<ImageBitmap> | null = null
-export const chargePlanche = () => planche ??= fetch('decor/heraldique.webp').then(r => r.blob()).then(b => createImageBitmap(b))
+export const chargePlanche = () => planche ??= prends('decor/heraldique.webp').then(r => r.blob()).then(b => createImageBitmap(b))
 export function champ(g: CanvasRenderingContext2D, w: number, h: number, p: Partition, a: string, b: string) {
   g.fillStyle = a; g.fillRect(0, 0, w, h); g.fillStyle = b; const poly = (...q: number[]) => { g.beginPath(); for (let i = 0; i < q.length; i += 2) g.lineTo(q[i] * w, q[i + 1] * h); g.fill() }
   switch (p) {
@@ -25,7 +26,7 @@ export function meuble(g: CanvasRenderingContext2D, img: ImageBitmap, m: Meuble,
 }
 /** dessin fin du meuble (distance au contour, distance aux traits, modelé), fait pour la broderie : net à toute taille */
 const fins = new Map<Meuble, Promise<ImageBitmap | null>>()
-const dessinFin = (m: Meuble) => { let p = fins.get(m); if (!p) fins.set(m, p = fetch(`etoffes/meuble-${m}.webp`).then(r => r.ok ? r.blob() : null).then(b => b && createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).catch(() => null)); return p }
+const dessinFin = (m: Meuble) => { let p = fins.get(m); if (!p) fins.set(m, p = prends(`etoffes/meuble-${m}.webp`).then(r => r.blob()).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).catch(() => null)); return p }
 function peint(g: CanvasRenderingContext2D, img: ImageBitmap, x: number, y: number, t: number, coul: string, miroir: boolean) {
   const n = Math.max(8, Math.round(t)), c = new OffscreenCanvas(n, n), k = c.getContext('2d', { willReadFrequently: true })!; k.imageSmoothingQuality = 'high'; if (miroir) { k.translate(n, 0); k.scale(-1, 1) } k.drawImage(img, 0, 0, n, n)
   const d = k.getImageData(0, 0, n, n), D = d.data, e = n / img.width, C = [1, 3, 5].map(i => parseInt(coul.slice(i, i + 2), 16)), borne = (v: number) => Math.min(1, Math.max(0, v)); for (let i = 0; i < D.length; i += 4) { const plein = borne((D[i] / 255 - .5) * 48 * e + .5 + 1.5 * e), trait = Math.max(1 - borne(((D[i + 1] / 255 - .5) * 24 - 1.5) * e + .5), 1 - borne(((D[i] / 255 - .5) * 48 - 3.2) * e + .5)), q = (1 - .84 * trait) * (.95 + .09 * D[i + 2] / 255); for (let a = 0; a < 3; a++) D[i + a] = C[a] * q; D[i + 3] = plein * 255 }

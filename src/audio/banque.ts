@@ -1,4 +1,5 @@
 /** Banque de sons : un fichier par famille, plusieurs variantes dedans. Chargée à la demande ; un fichier absent ne casse rien. */
+import { prends } from '../fichiers'
 export interface Fiche {
   f: string
   /** variantes : [début, durée] en secondes */
@@ -29,7 +30,7 @@ export class Banque {
   constructor(private racine: string) {}
 
   async ouvrir(): Promise<void> {
-    try { const r = await fetch(this.racine + 'manifeste.json'); if (r.ok) this.fiches = await r.json() } catch { /* muet plutôt que cassé */ }
+    try { this.fiches = await (await prends(this.racine + 'manifeste.json')).json() } catch { /* muet plutôt que cassé */ }
   }
   duree(nom: string, v = 0): number { return this.fiches[nom]?.v[v]?.[1] ?? 0 }
   existe(nom: string) { return nom in this.fiches && !this.absents.has(nom) }
@@ -43,9 +44,7 @@ export class Banque {
     if (!fiche || this.absents.has(nom)) return Promise.resolve(null)
     const p = (async () => {
       try {
-        const r = await fetch(this.racine + fiche.f, { signal: AbortSignal.timeout(25000) })
-        if (!r.ok) throw new Error(String(r.status))
-        const tampon = await ctx.decodeAudioData(await r.arrayBuffer())
+        const tampon = await ctx.decodeAudioData(await (await prends(this.racine + fiche.f)).arrayBuffer())
         const tic = fiche.a === undefined ? -1 : repere(tampon), e = tic < 0 ? 0 : tic - fiche.a!
         const pret = { tampon, fiche, decal: Math.abs(e) < 0.001 ? 0 : e }
         this.prets.set(nom, pret)

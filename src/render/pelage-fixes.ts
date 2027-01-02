@@ -1,5 +1,6 @@
 // Poils longs qui suivent la peau sans simulation : fanons des paturons, toupet frisé des bovins.
 import { BufferAttribute, BufferGeometry, type SkinnedMesh, type Texture } from 'three/webgpu'
+import { prends } from '../fichiers'
 import { tirage } from '../sim/math'
 import type { Look } from './apparence'
 import { T } from './matieres'
@@ -9,7 +10,7 @@ export interface OeilData { c: number[]; r: number; n: number[] }
 /** relevé fait sur le modèle : yeux, ordre des os, racines des crins (position 3, normale 3, sens 3, os 4, poids 4) */
 export interface Racines { yeux: OeilData[]; os: string[]; criniere: number[][]; toupet: number[][]; queue: number[][]; fanons: number[][]; fentes?: number[][]; planche: Texture; /** triangles allégés pour les couches de duvet */ duvet: Uint32Array }
 const lus = new Map<string, Promise<Racines>>()
-export const racines = (nom: string) => { let p = lus.get(nom); if (!p) { p = Promise.all([fetch('pelage/' + nom + '.json').then(r => r.json()), planche(), fetch('pelage/' + nom + '-coques.bin').then(r => r.arrayBuffer())]).then(([d, t, b]) => ({ criniere: [], toupet: [], queue: [], fanons: [], ...d, planche: t, duvet: new Uint32Array(b) })); lus.set(nom, p) } return p }
+export const racines = (nom: string) => { let p = lus.get(nom); if (!p) { p = Promise.all([prends('pelage/' + nom + '.json').then(r => r.json()), planche(), prends('pelage/' + nom + '-coques.bin').then(r => r.arrayBuffer())]).then(([d, t, b]) => ({ criniere: [], toupet: [], queue: [], fanons: [], ...d, planche: t, duvet: new Uint32Array(b) })); lus.set(nom, p) } return p }
 export function fixes(mo: Monture, l: Look, R: Racines): SkinnedMesh | null {
   const ch = mo.espece === 'cheval' || mo.espece === 'poney', L = ch ? R.fanons : R.toupet; if (!L.length) return null
   const r = tirage(23), NS = 6, nb = ch ? 44 : 90, P: number[] = [], N: number[] = [], G: number[] = [], C: number[] = [], J: number[] = [], W: number[] = [], ix: number[] = [], ec = ch ? .040 : .075

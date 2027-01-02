@@ -1,6 +1,7 @@
 /** Tonneaux, seaux, paniers (modèles CC0) et tas de foin hérissés de brins. */
 import { BufferAttribute, BufferGeometry, DoubleSide, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, Vector3, type DataTexture, type Material } from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { prends } from '../../fichiers'
 import { chemin, hasard, t } from './outils'
 import { ombreFine } from './soleil'
 import { U } from './etat'
@@ -12,7 +13,7 @@ export async function accessoires(plan: Plan, chaume: DataTexture): Promise<{ gr
   const groupe = new Group(), jeter: { dispose(): void }[] = [], r = hasard(41), al = (a: number, b: number) => a + (b - a) * r(); groupe.name = 'accessoires'
   const lit = new GLTFLoader(), M = new Matrix4(), Q = new Quaternion(), un = new Vector3(1, 1, 1)
   const pose = async (f: string, L: { x: number; y: number; z: number; r: number; k: number; couche?: number }[]) => {
-    const g = await lit.loadAsync(chemin(f)); let m: Mesh | null = null; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if ((o as Mesh).isMesh && !m) m = o as Mesh })
+    const g = await lit.parseAsync(await (await prends(chemin(f))).arrayBuffer(), ''); let m: Mesh | null = null; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if ((o as Mesh).isMesh && !m) m = o as Mesh })
     if (!m) return
     const mm = m as Mesh, geo = mm.geometry.clone().applyMatrix4(mm.matrixWorld), im = new InstancedMesh(geo, mm.material as Material, L.length)
     L.forEach((q, i) => { Q.setFromEuler(new Euler(q.couche ? Math.PI / 2 : 0, q.r, 0, 'YXZ')); im.setMatrixAt(i, M.compose(new Vector3(q.x, q.y + (q.couche ? 0.37 * q.k : -0.02), q.z), Q, un.clone().multiplyScalar(q.k))) })
