@@ -75,6 +75,7 @@ test('la page ne reprend que le programme du jeu : un script du portail bloqué 
 test('ligne muette pendant que le programme arrive : la page le dit, puis fait vérifier la connexion', () => {
   const page = readFileSync('index.html', 'utf8'), code = [...page.matchAll(/<script>([^]*?)<\/script>/g)][1][1], mot = { hidden: true }, dus: [() => void, number][] = []; let la: typeof mot | null = mot, demandes = 0
   new Function('document', 'setTimeout', 'fetch', code)({ getElementById: (i: string) => page.includes(`id="${i}"`) ? la : null }, (f: () => void, ms: number) => dus.push([f, ms]), () => { demandes++; return Promise.reject(new Error('coupée')) })
+  /* un script placé après un style attend ce style, muet lui aussi */ expect(page.indexOf(code)).toBeLessThan(page.indexOf('rel="stylesheet"'))
   expect(dus.map(d => d[1])).toEqual([5000, 11000]); dus[0][0](); expect(mot.hidden).toBe(false); expect(demandes).toBe(0); dus[1][0](); expect(demandes).toBe(1)
   la = null; /* le programme est là */ dus.forEach(d => d[0]()); expect(demandes).toBe(1)
 })
