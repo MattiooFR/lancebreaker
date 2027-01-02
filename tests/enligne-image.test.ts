@@ -28,7 +28,7 @@ describe('l’image du combat', () => {
     suit(1.5); for (const c of H.cotes) if (c.etat === 'selle') H.desarconne(c); suit(3)
     const c = H.cotes[1]; expect(c.duel.mort, 'encore en vie').toBe(false); tranche(H, c, 'brasG', H.P(c.tige[IO[MORCEAUX.brasG[0]]]), [1, .1, 0], 1); suit(3); if (!c.duel.mort) meurt(H, c, 'coups'); suit(1)
     console.log(`écart ${(place * 1000).toFixed(2)} mm, ${(sens * 57.3).toFixed(2)}°, image de ${taille} octets`)
-    expect(place).toBeLessThan(.001); expect(sens).toBeLessThan(.002); /* le pli figé d'un bras tombé à terre */ expect(morceau).toBeLessThan(.1); expect(taille).toBeLessThan(4096)
+    expect(place).toBeLessThan(.001); expect(sens).toBeLessThan(.002); /* le pli figé d'un bras tombé à terre : l'invité le relève sur la première image reçue après la coupe, jusqu'à 50 ms plus tard, et un avant-bras qui bouge a tourné d'une dizaine de degrés */ expect(morceau).toBeLessThan(.2); expect(taille).toBeLessThan(4096)
     // l'état affiché suit : c'est l'invité qui a perdu un bras et la vie
     const moi = I.cotes[0], lui = H.cotes[1]; expect(moi.duel.coupe).toBe(lui.duel.coupe); expect(moi.duel.mort).toBe(true); expect(moi.etat).toBe(lui.etat); expect(moi.duel.vie).toBeCloseTo(lui.duel.vie, 4); expect(moi.corps[IO[MORCEAUX.brasG[0]]]).toBe(moi.restes.brasG.b[0]); H.libere(); I.libere()
   }, 60000)

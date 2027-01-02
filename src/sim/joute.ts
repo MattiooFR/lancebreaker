@@ -2,7 +2,8 @@
 import type { MainModule, MjData, MjModel } from '@mujoco/mujoco'
 import { add, arc, capLen, clamp, conj, cross, dot, ID, irot, len, lerp, mad, mix3, mul, norm, qlog, qmul, regard, rot, rx, ry, rz, smooth, sub, tirage, vers, type Q, type V3 } from './math'
 import { appui, balance, cadence, CARACTERE, foulee, MONTURES, Pattes, repos, type Balance } from './allure'
-import { ASSISE, flanc, hors, jambe, type Jambe } from './flancs'
+import { place, tourne } from './encolure'
+import { ASSISE, detente, flanc, hors, jambe, type Jambe } from './flancs'
 import { BOUT, enchaine, IO, OS, PARENT, PLI, TETE } from './pose'
 import { centre, ECU, HAUT_LICE, LANCES, LICE, LISTE, MORCEAUX, MUSCLE, VOIE, xml, type Equipement, type Lance, type Morceau } from './modele'
 import { ALLURE_VOLTE, ENTREE, FIN_GARE, gare, PRISE, RATELIER, TOUR, volte } from './piste'
@@ -18,6 +19,12 @@ interface Contact { corps: number; local: V3; n: V3; geom: number; t: number; f:
 /** une main agrippée à la monture : arçon ou crinière */
 export interface Prise { corps: number; local: V3; /** main encore à cette distance, ramenée peu à peu */ jeu?: number }
 export const bruit = (t: number, g: number) => Math.sin(t * 1.7 + g) * .5 + Math.sin(t * 2.9 + g * 2.3) * .3 + Math.sin(t * 5.3 + g * 4.1) * .2
+// lance couchée : écart du bois au milieu du buste, à hauteur d'épaule ; plus loin sur le côté et plus haut que va la main ; place que la main cherche entre la lance et l'encolure
+const AISSELLE = .36, LARGE = .30, MAIN_HAUT = 1.45, AISANCE = .04
+// la pointe ne se relève que si la lance mord l'encolure de plus que FROLE, et de LEVE au plus : le joueur vise en la regardant ; AVANCE : retard de la lance sur l'encolure (s)
+const FROLE = -.01, LEVE = .1, AVANCE = .07
+// dressé sur ses étriers : de combien au plus, recul du bassin par mètre de montée, et buste penché vers la lice, qui lève l'épaule droite
+const DEBOUT = .10, RECULE = .7; export const ROULIS = .03
 const N = OS.length, TIC = .006, MAINS = [IO.mainD, IO.mainG], PIEDS = [IO.piedD, IO.piedG], JAMBES = [IO.cuisseD, IO.tibiaD, IO.piedD, IO.cuisseG, IO.tibiaG, IO.piedG], BRAS = [IO.brasG, IO.avantG, IO.brasD, IO.avantD], PAUME = MAINS.map(i => mul(sub(BOUT[i], TETE[i]), .8)), HAUTS = [2, 4, IO.brasD, IO.avantD, IO.brasG, IO.avantG], /** rayon de chaque membre : au-delà, il est sorti de la monture et peut s'y appuyer */ /** la jambe droite armée vue de l'extérieur : place (0 genou, 1 cheville, 2 bout du pied) et débord de l'armure affichée, aileron de genou et étrier compris */ BOTTE = [[0, .144], [.12, .138], [.25, .118], [.4, .106], [.55, .102], [.7, .09], [.85, .08], [1, .08], [1.35, .088], [1.7, .085]] as const, EPAIS = OS.map(o => o.startsWith('bras') ? .066 : o.startsWith('avant') ? .056 : o.startsWith('main') ? .062 : o.startsWith('cuisse') ? .088 : o.startsWith('tibia') ? .066 : o.startsWith('pied') ? .05 : o === 'cou' ? .07 : o === 'tete' ? .11 : .14)
 export class Cote {
   etat: Etat = 'selle'; cmd: Commande = { allure: 0, couche: false, garde: false, vise: [0, 0], penche: 0, regard: [0, 0], libre: false, descend: false, pied: { marche: [0, 0], cap: 0, but: null, coup: '', arme: false, garde: false, haut: 0, bond: false, heurt: false } }
@@ -33,13 +40,13 @@ export class Cote {
   // au sol
   plan: Geste = 'debout'; essais = 0; sens: V3 | null = null; sensRoule = 0; ancre: V3 = [0, 0, 0]; derive: V3 = [0, 0, 0]; mains: [V3, V3] = [[0, 0, 0], [0, 0, 0]]; pieds: Pied[] = []; vCible: V3[] | null = null; jambesLibres = false; enLair = [false, false]; efforts: Effort = { p: null, qb: null, qt: null, porte: 0, couple: 0 }
   // lance en main
-  inertie = 10; recul = -1; visee: [number, number] = [0, .05]; calme = 0; vDir: V3 = [0, 0, 0]; vMain: V3 = [0, 0, 0]; aMain: V3 = [0, 0, 0]
+  /** place de la main, lance couchée, vue du buste : sous l'aisselle, et plus haut quand l'encolure monte ; là où pointe la lance ; de combien il la relève encore pour passer */ appui: V3 = [.262, 1.262, -.265]; vis: V3 = [0, 0, -1]; hausse = 0; /** dressé sur ses étriers, de combien (m) ; et de combien ses jambes le permettent */ debout = 0; detente: number; inertie = 10; recul = -1; visee: [number, number] = [0, .05]; calme = 0; vDir: V3 = [0, 0, 0]; vMain: V3 = [0, 0, 0]; aMain: V3 = [0, 0, 0]
   // monture
   elan = 0; acc = 0; tSeul = 0; faux = -1; fauxF = 1; tEcart = -1; ecartA = 0; tCabre = -1; cabreA = 1; gratte = -1; idle = 2; ex = [0, 0, 0, 0, 0]; piege: number; fete = false; couche = false; bois: number; ferme: number; tic = 1; masse = 100; masseM = 600
   constructor(readonly i: number, readonly eq: Equipement, graine: number) {
     this.arme = LANCES[eq.lance]; this.longueur = this.arme.avant; this.cap = this.cap0 = i ? Math.PI : 0; this.voie = i ? -VOIE : VOIE; this.z = i ? -(LICE + 2) : LICE + 2; this.pattes = new Pattes(eq.espece); this.C = centre(eq); this.graine = graine * 13.7 + i * 5.1; const r = this.tirage = tirage(graine * 7 + i); this.phase = r()
     const m = MONTURES[eq.espece], s = eq.taille; this.siege = [0, m.siege[1] * s + ASSISE, m.siege[2] * s]; this.cible = OS.map(() => ID); this.poids = OS.map(() => 1); this.assiette = this.siege[1] - this.C[1]; this.volonte = .65 + .6 * r(); this.hasard = r(); this.haleine = r() * 6; this.idle = 1.5 + 3 * r(); this.ferme = .75 + .5 * r(); this.bois = .6 + .8 * r(); this.piege = r() < .035 ? 16 + 14 * r() : -1
-    const J = this.jambe = jambe(eq.espece, s), pose = (p: V3) => [1, -1].map(k => [k * p[0], this.siege[1] - ASSISE + p[1], this.siege[2] + p[2]] as V3); this.hanches = pose(J.cheville); this.genoux = pose(J.genou); this.port = clamp(Math.max(J.genou[0] + .175, J.cheville[0]) + (eq.lance === 'baguette' ? .02 : 0), .40, .52); this.cote = flanc(eq.espece, s, this.C[1] - this.siege[1] + ASSISE, 0) + .13
+    const J = this.jambe = jambe(eq.espece, s); this.detente = detente(J); const pose = (p: V3) => [1, -1].map(k => [k * p[0], this.siege[1] - ASSISE + p[1], this.siege[2] + p[2]] as V3); this.hanches = pose(J.cheville); this.genoux = pose(J.genou); this.port = clamp(Math.max(J.genou[0] + .175, J.cheville[0]) + (eq.lance === 'baguette' ? .02 : 0), .40, .52); this.cote = flanc(eq.espece, s, this.C[1] - this.siege[1] + ASSISE, 0) + .13
   }
   get face(): Q { return ry(this.cap) }
 }
@@ -99,6 +106,16 @@ export class Joute {
     }
     // écu : couvre l'épaule gauche, remonte devant le visage quand on se protège
     const mu = MUSCLE.ecu; this.ressort(c.ecuQ, c.ecuD, c.etat === 'selle' ? qmul(ry(.42 - .12 * c.leve), rx(.10 + .42 * c.leve)) : ID, mu[1] * (c.etat === 'selle' ? 1 + c.leve : .3), mu[3])
+  }
+  /** la lance couchée passe sous l'aisselle et par-dessus l'encolure : la main se place pour ça, et monte avec elle à chaque foulée */
+  private guide(c: Cote, dt: number) {
+    const longue = c.tient && c.arme.avant >= 1.5; c.debout += ((longue && c.dernier < 0 && c.etriers[0] && c.etriers[1] ? Math.min(DEBOUT, c.detente) * c.tonus * smooth(0, .8, c.abaisse) : 0) - c.debout) * vers(dt, .10)
+    if (c.abaisse <= 0 || !longue) { c.hausse = 0; return }
+    const b = c.corps[2], q = this.O(b), p = this.P(b), col = { e: c.eq.espece, s: c.eq.taille, base: this.P(c.cou), tronc: this.O(c.tronc), enc: tourne(this.O(c.cou), this.W(c.cou), AVANCE), crane: tourne(this.O(c.crane), this.W(c.crane), AVANCE) }, d = irot(q, c.vis), x = clamp(AISSELLE - .265 * d[0] / Math.min(d[2], -.3), -.02, LARGE); let y = 1.262, v = { jeu: 0, loin: 1 }
+    for (let i = 0; i < 4; i++) { v = place(col, add(p, rot(q, sub([x, y, -.265], TETE[2]))), c.vis, c.longueur); const m = AISANCE * c.arme.masse / 4.6 - v.jeu; if (m <= 0 || y >= MAIN_HAUT) break; y = Math.min(MAIN_HAUT, y + m * 1.1 + .002) }
+    c.appui = mix3(c.appui, [x, y, -.265], vers(dt, y > c.appui[1] ? .02 : .6 /* sinon elle pomperait à chaque foulée */))
+    // le bras ne va pas plus haut : il relève un peu la pointe
+    const h = clamp((FROLE - v.jeu) / Math.max(.3, v.loin), 0, LEVE); c.hausse += (h - c.hausse) * vers(dt, h > c.hausse ? .03 : .15)
   }
   /** ressort de rotule vers une orientation, couple plafonné */
   private ressort(a: number, d: number, t: Q, kp: number, cap: number) {
@@ -163,7 +180,7 @@ export class Joute {
 
   // ---------------------------------------------------------------- l'assise
   /** place du bassin sur le dos rond de la monture : angle vers la droite, écart en hauteur, recul */
-  private siegeVu(c: Cote) { const qm = this.O(c.tronc), pm = this.P(c.tronc), l = irot(qm, sub(this.P(c.corps[0]), pm)), th = Math.atan2(l[0], l[1]), r = Math.hypot(l[0], l[1]), R = lerp(c.assiette, Math.max(c.assiette, c.cote), Math.sin(clamp(Math.abs(th), 0, 1.57)) ** 2); return { qm, pm, l, th, r, R, dz: l[2] - (c.siege[2] - c.C[2]) } }
+  private siegeVu(c: Cote) { const qm = this.O(c.tronc), pm = this.P(c.tronc), l = irot(qm, sub(this.P(c.corps[0]), pm)), th = Math.atan2(l[0], l[1]), r = Math.hypot(l[0], l[1]), R = c.debout + lerp(c.assiette, Math.max(c.assiette, c.cote), Math.sin(clamp(Math.abs(th), 0, 1.57)) ** 2); return { qm, pm, l, th, r, R, dz: l[2] - (c.siege[2] - c.C[2]) - c.debout * RECULE } }
   private assise(c: Cote, dt: number) {
     const { qm, pm, l, th, r, R, dz } = this.siegeVu(c), b = c.corps[0], m = c.tronc, p = this.P(b), vr = irot(qm, sub(this.V(b, p), this.V(m, p))), Kt = (.14 + .86 * c.tonus) * c.ferme, G = 1 + .4 * c.leve, sn = Math.sin(th), cs = Math.cos(th), vrad = vr[0] * sn + vr[1] * cs, vtan = vr[0] * cs - vr[1] * sn, at = Math.abs(th), tenue = 1 - .86 * smooth(.28, 1.0, at), mTot = c.masse / 100, sorti = smooth(.05, .22, r - R)
     // vers le bas la selle porte ; vers le haut et de côté les cuisses serrent, avec une force limitée ; devant et derrière, les arçons
@@ -240,7 +257,7 @@ export class Joute {
       // pendant l'abaissement, l'épaule et le coude guident la main sur son chemin, au large de la hanche, malgré l'élan de la lance ; le soutien s'éteint avant la visée
       if (c.abaisse > 0 && c.abaisse < 1 && c.dernier < 0) { const w = smooth(0, .15, c.abaisse) * (1 - smooth(.88, 1, c.abaisse)) * c.tonus, b = c.corps[2], but = add(this.P(b), rot(this.O(b), sub(c.chemin, TETE[2]))), r = sub(but, g), v = sub(this.V(L, g), this.V(b, g)); this.lie(L, b, mul(add(mad(mul(r, 2600), v, -110), [0, m * 9.81, 0]), w), g) }
       // l'arrêt de cuirasse encaisse le recul
-      if (c.abaisse > .6 && c.arme.avant > 1.5 && c.dernier < 0) { const t = c.corps[2], q = this.O(t), ar = add(this.P(t), rot(q, sub([.262, 1.262, -.265], TETE[2]))), r = sub(ar, g), s = dot(r, ax), v = dot(sub(this.V(L, g), this.V(t, g)), ax), f = clamp(130000 * s - 900 * v, 0, 16000); if (s > 0) { this.pousse(L, mul(ax, f), g); this.pousse(t, mul(ax, -f * .5 * c.arme.recul), g); this.pousse(c.tronc, mul(ax, -f * .5), g) } this.lie(L, t, mul(mad(r, ax, -s), 3500), g) }
+      if (c.abaisse > .6 && c.arme.avant > 1.5 && c.dernier < 0) { const t = c.corps[2], q = this.O(t), ar = add(this.P(t), rot(q, sub(c.appui, TETE[2]))), r = sub(ar, g), s = dot(r, ax), v = dot(sub(this.V(L, g), this.V(t, g)), ax), f = clamp(130000 * s - 900 * v, 0, 16000); if (s > 0) { this.pousse(L, mul(ax, f), g); this.pousse(t, mul(ax, -f * .5 * c.arme.recul), g); this.pousse(c.tronc, mul(ax, -f * .5), g) } this.lie(L, t, mul(mad(r, ax, -s), 3500), g) }
     }
     if (c.brisee || c.dernier > 0 || c.abaisse < .45) { c.contact = null; return }
     const hit = this.mj.mj_ray(this.m, this.d, g, ax, this.groupes[c.i] as any, true, -1, this.geomid, this.dist), nv = this.dist.GetView(), gid = this.geomid.GetView()[0]; let k = c.contact
@@ -285,13 +302,13 @@ export class Joute {
     if (c.etat === 'selle') { // direction voulue de la lance
       const g = this.P(c.lance), av = rot(c.face, [0, 0, -1]), dr = rot(c.face, [1, 0, 0]), dresse = this.port(c, g, av, dr), s = smooth(0, 1, c.abaisse), f = vers(dt, .05), vg = this.V(c.lance, g); c.visee = [c.visee[0] + (k.vise[0] - c.visee[0]) * f, c.visee[1] + (k.vise[1] - c.visee[1]) * f]; c.calme = c.abaisse > .92 ? Math.min(1, c.calme + dt / .28) : 0
       // l'imprécision vient du cavalier : bras fatigué, lance à peine couchée, écu levé, choc reçu, et un rien de galop
-      const w = c.graine + 40, te = this.t, fl = .012 * c.vit / 10 + .30 * c.fatigue ** 2 + .10 * (1 - c.calme) + .35 * Math.min(1, c.choc) + .07 * c.leve, vis = s > 0 ? this.vers(c, a, [c.visee[0] + bruit(te * 1.5, w) * fl, c.visee[1] + bruit(te * 1.7, w + 7) * fl - .12 * c.fatigue ** 2], g) : dresse
-      c.aMain = capLen(mix3(c.aMain, mul(sub(vg, c.vMain), 1 / dt), vers(dt, .012)), c.contact ? 0 : 25); c.vMain = vg; const d0 = c.dirLance, but2 = c.dernier > 0 && c.abaisse < .02 ? dresse : norm(add(mul(dresse, 1 - s), mul(vis, s * 1.4))); c.dirLance = norm(mix3(d0, but2, vers(dt, lerp(.07, .003, c.dernier > 0 ? 0 : c.abaisse)))); c.vDir = mix3(c.vDir, capLen(cross(d0, mul(sub(c.dirLance, d0), 1 / dt)), 6), vers(dt, .01)) }
+      const w = c.graine + 40, te = this.t, fl = .012 * c.vit / 10 + .30 * c.fatigue ** 2 + .10 * (1 - c.calme) + .35 * Math.min(1, c.choc) + .07 * c.leve, vis = s > 0 ? this.vers(c, a, [c.visee[0] + bruit(te * 1.5, w) * fl, c.visee[1] + bruit(te * 1.7, w + 7) * fl - .12 * c.fatigue ** 2], g) : dresse; c.vis = vis
+      c.aMain = capLen(mix3(c.aMain, mul(sub(vg, c.vMain), 1 / dt), vers(dt, .012)), c.contact ? 0 : 25); c.vMain = vg; const d0 = c.dirLance, but2 = c.dernier > 0 && c.abaisse < .02 ? dresse : norm(add(mul(dresse, 1 - s), mul(add(vis, [0, /* rabaissée juste avant le choc : elle touche où il vise */ a.etat === 'selle' && c.dernier < 0 ? c.hausse * smooth(c.arme.avant + 1.5, c.arme.avant + 4.5, this.devant(c, a)) : 0, 0]), s * 1.4))); c.dirLance = norm(mix3(d0, but2, vers(dt, lerp(.07, .003, c.dernier > 0 ? 0 : c.abaisse)))); c.vDir = mix3(c.vDir, capLen(cross(d0, mul(sub(c.dirLance, d0), 1 / dt)), 6), vers(dt, .01)) }
     if (c.etat === 'chute' || c.etat === 'sol') { const p = this.P(c.corps[2]), v = len(this.V(c.corps[2], p)); c.vMax = Math.max(c.vMax * Math.exp(-dt * 2), v); if (c.etat === 'chute' && (p[1] < .42 || c.tEtat > .3 && this.P(c.corps[0])[1] < .32 && p[1] < .75 || c.tEtat > 4)) { c.etat = 'sol'; c.tEtat = 0; c.choc = clamp(c.vMax / 7, .2, 1.1); c.essais = 0; c.sens = null; if (!this.outrance) if (c.sonne > .93 || c.tirage() < .06 + .30 * smooth(.5, .95, c.sonne) + .25 * smooth(11, 15, c.vMax)) { c.etat = 'ko'; c.plan = 'inerte' } this.evts.push({ type: 'sol', qui: c.i, t: this.t, pos: p, vitesse: c.vMax }) } }
   }
   pas(dt: number) {
     const [A, B] = this.cotes; if (!this.xpos.byteLength) this.vues(); (this.m.opt as any).timestep = dt; this.fx.fill(0); this.fq.fill(0)
-    for (const c of this.cotes) { const a = c === A ? B : A; this.humeur(c, a, dt); if ((c.tic += dt) >= TIC) { if (c.etat === 'selle') this.equilibre(c, a, c.tic); if (c.etat === 'selle') enSelle(this, c); else { this.degage(c); if (c.etat === 'chute') enLair(this, c); else auSol(this, c, c.tic) } c.tic = 0 } if (this.outrance) { saigne(this, c, dt); if (c.etat !== 'selle') { renverse(this, c, a); this.ecarte(c, a) } } this.muscles(c); this.monture(c, a, dt); if (this.outrance && c.cmd.descend && peutDescendre(c)) descend(this, c); if (c.etat === 'selle') this.assise(c, dt); else { this.glissade(c); this.ecarte(c); this.etrier(c, dt); this.soutien(c) } }
+    for (const c of this.cotes) { const a = c === A ? B : A; this.humeur(c, a, dt); if ((c.tic += dt) >= TIC) { if (c.etat === 'selle') { this.guide(c, c.tic); this.equilibre(c, a, c.tic) } if (c.etat === 'selle') enSelle(this, c); else { this.degage(c); if (c.etat === 'chute') enLair(this, c); else auSol(this, c, c.tic) } c.tic = 0 } if (this.outrance) { saigne(this, c, dt); if (c.etat !== 'selle') { renverse(this, c, a); this.ecarte(c, a) } } this.muscles(c); this.monture(c, a, dt); if (this.outrance && c.cmd.descend && peutDescendre(c)) descend(this, c); if (c.etat === 'selle') this.assise(c, dt); else { this.glissade(c); this.ecarte(c); this.etrier(c, dt); this.soutien(c) } }
     this.lances(A, B, dt); this.lances(B, A, dt); if (this.outrance) { armeEpee(this, A, dt); armeEpee(this, B, dt); frappes(this, dt) } this.mj.mj_step(this.m, this.d); this.t += dt; const v = this.qvel; for (let i = 0; i < v.length; i++) if (v[i] > 110 || v[i] < -110) v[i] = Math.sign(v[i]) * 110
   }
   /** distance de `a` devant `c`, le long de sa course ; négative une fois dépassé */
