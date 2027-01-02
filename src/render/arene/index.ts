@@ -26,6 +26,10 @@ export interface Arene {
   ambiance: NomAmbiance
   /** change le temps et l'heure ; se résout quand le ciel est chargé */
   changer(a: NomAmbiance): Promise<void>
+  /** ce qui doit être fini, en plus, avant que le prochain temps demandé se montre */
+  avant: Promise<unknown> | null
+  /** montre ce que ce temps-là montre (torches, sol enneigé), le temps de `f` : rien n'est dessiné entre-temps */
+  essaie(a: NomAmbiance, f: () => void): Promise<void>
   /** foyer = là où l'action se passe : l'ombre haute définition s'y recentre */
   maj(dt: number, t: number, camera: Camera, foyer: Vector3): void
   /** 0..1, agitation de la foule (le lissage est fait ici) */
@@ -87,11 +91,15 @@ export async function creerArene(renderer: WebGPURenderer, scene: Scene, ambianc
   const bond = new Vector3()
   let visee = 0.2, actuelle = 0.2, image = 0
   const arene: Arene = {
-    groupe, soleil, ambiance, spectateurs: foule.nombre,
+    groupe, soleil, ambiance, avant: null, spectateurs: foule.nombre,
     reglages: { exposition: 1, brume: 0, teinte: AMBIANCES[ambiance].teinte },
+    async essaie(a, f) {
+      const pose = (x: NomAmbiance) => { const A = AMBIANCES[x]; feux.visible = flamme.visible = A.torches > 0; particules.regle(x); sol.montre(A.sol[2] > 0) }
+      await sol.prepare(AMBIANCES[a].sol[2] > 0); pose(a); try { f() } finally { pose(arene.ambiance) }
+    },
     async changer(a) {
       const A = AMBIANCES[a], c = ciels[a]
-      if (!(await atmosphere.applique(a, A.env, sol.prepare(A.sol[2] > 0)))) return   // une autre ambiance a été demandée entre-temps
+      if (!(await atmosphere.applique(a, A.env, Promise.all([sol.prepare(A.sol[2] > 0), arene.avant])))) return   // une autre ambiance a été demandée entre-temps
       arene.ambiance = a
       U.soleil.value.fromArray(c.soleil).normalize()
       const cs = new Color().setRGB(c.couleur[0], c.couleur[1], c.couleur[2])

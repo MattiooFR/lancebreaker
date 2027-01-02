@@ -22,3 +22,7 @@ test.each(['cinema', 'haute'] as const)('%s, la vue du casque rangée avant la p
   new Image(r, scene, cam, q); nees.length = 0; const casque = new Image(r, scene, cam, q, false, arene), siennes = [...nees], atelier = new Image(r, scene, cam, q, true, arene, casque), toutes = [...nees], rendues = new Set<RenderTarget>(), scene_ = (casque as any).passe.renderTarget as RenderTarget; for (const c of toutes) c.addEventListener('dispose', () => rendues.add(c))
   casque.range(); expect(toutes.filter(c => rendues.has(c))).toEqual(siennes.filter(c => c !== scene_)); atelier.libere(); expect(rendues.has(scene_)).toBe(false); casque.libere(); expect(toutes.filter(c => !rendues.has(c)).map(c => c.texture?.name)).toEqual([])
 })
+test('la qualité change pendant qu’un adversaire se prépare : le dessin de la scène attend la fin de la préparation, le reste part tout de suite', async () => {
+  new Image(r, scene, cam, 'cinema'); nees.length = 0; const casque = new Image(r, scene, cam, 'cinema', false, arene), atelier = new Image(r, scene, cam, 'cinema', true, arene, casque), toutes = [...nees], rendues = new Set<RenderTarget>(), scene_ = (casque as any).passe.renderTarget as RenderTarget; for (const c of toutes) c.addEventListener('dispose', () => rendues.add(c))
+  let fini = () => { }; const avenir = new Promise<void>(z => { fini = z }); casque.libere(avenir); atelier.libere(avenir); expect(toutes.filter(c => !rendues.has(c))).toEqual([scene_]); fini(); await avenir; expect(rendues.has(scene_)).toBe(true)
+})
