@@ -8,7 +8,7 @@ import { Scene } from 'three/webgpu'
 /** Mo servis avant le menu : 46,1 le 01/01/2027, plus 2,6 de programme, de polices et de moteur physique. Le tout en faisait 62,2 avant. */
 const PLAFOND = 46.5
 const demandes = new Set<string>()
-vi.mock('../src/fichiers', () => ({ prends: async (u: string) => { const f = posix.normalize(u).replace(/^\//, ''); demandes.add(f); return new Response(new Uint8Array(readFileSync('public/' + f))) }, lus: { annonces: 0, recus: 0 }, surLigne: () => { }, Absent: Error }))
+vi.mock('../src/fichiers', () => ({ prends: async (u: string) => { const f = posix.normalize(u).replace(/^\//, ''); demandes.add(f); return new Response(new Uint8Array(readFileSync('public/' + f))) }, lus: { annonces: 0, recus: 0 }, libre: async () => { }, surLigne: () => { }, Absent: Error }))
 // le décodage des images ne change pas ce qui est demandé
 vi.mock('../src/render/arene/equipe', () => ({ lis: async (w: any) => { const n = w.cote ?? 4, gris = { d: new Uint8Array(16), l: 4, h: 4 }; return 'ciel' in w ? { d: new Uint8Array(16), l: 4, h: 4 } : { d: new Uint8Array(n * n * 4 * w.couches.length), l: n, h: n, gris } } }))
 const plume: any = new Proxy({}, { get: (_, k) => /ImageData$/.test(String(k)) ? (_x: number, _y: number, l = 4, h = 4) => ({ data: new Uint8ClampedArray(l * h * 4), width: l, height: h }) : () => plume, set: () => true }), toile = () => ({ width: 4, height: 4, style: {}, getContext: () => plume })

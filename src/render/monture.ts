@@ -6,19 +6,23 @@ import { add, conj, mul, qmul, rot, rx, ry, rz, slerp, sub, ID, type Q, type V3 
 import type { Robe } from './pelage'
 import { Pelage } from './pelage-coques'
 import { Harnais } from './harnais'
+import { planches } from './harnais-matiere'
 import { T } from './matieres'
-import { geometrie, pose, Squelette } from './modeles'
+import { geometrie, image, pose, Squelette } from './modeles'
 import type { Look } from './apparence'
 import { Crins } from './crins'
 import { racines } from './pelage-fixes'
 import { cede } from '../cede'
 import { Caparacon } from './tissu'
+import { fils } from './tissu-matiere'
 const { smoothstep, vec3, mix } = T
 export class Monture {
   groupe = new Group(); sk!: Squelette; maille!: SkinnedMesh; robe!: Robe; noms: string[]; tetes: V3[]; par: number[]; p: V3[] = []; q: Q[] = []; rac: { p: V3; q: Q } = { p: [0, 0, 0], q: ID }; crins: Crins | null = null; capar: Caparacon | null = null; t = 0; private oreille = [0, 0]; harnais!: Harnais; s: number
   constructor(readonly espece: Espece, readonly look: Look) { const o = MONTURES[espece].os; this.noms = o.map(b => b.nom); this.tetes = o.map(b => b.tete as V3); this.par = o.map(b => b.parent ? this.noms.indexOf(b.parent) : -1); this.s = look.taille }
   static async cree(l: Look) {
-    const m = new Monture(l.espece, l), te = Object.fromEntries(m.noms.map((n, i) => [n, m.tetes[i]])), g = await geometrie('../pelage/' + l.espece, te); 
+    /* demandés avec le reste : chacun attendait qu'on ait fini de coudre ce qui précède, et la ligne dormait. L'échec revient à celui qui s'en sert. */
+    for (const q of [image('../pelage/' + l.espece + '-relief.webp', false), racines(l.espece), l.capar !== 'aucun' ? fils(l) : null]) q?.catch(() => { })
+    const m = new Monture(l.espece, l), te = Object.fromEntries(m.noms.map((n, i) => [n, m.tetes[i]])), g = await geometrie('../pelage/' + l.espece, te); planches().catch(() => { }) /* avec le poil : la ligne ne s'arrête pas le temps de le planter */
     m.sk = new Squelette(m.noms, m.tetes, g.userData.os); m.poil = await Pelage.cree(m, l, g); m.robe = m.poil.robe; m.maille = m.poil.maille; m.groupe.add(m.poil.groupe); await cede(); m.harnais = await Harnais.cree(m, l, g); m.groupe.add(m.harnais.groupe); if (l.corne && (l.espece === 'cheval' || l.espece === 'poney')) m.licorne(); g.userData.racines ??= await racines(l.espece); await cede(); m.crins = await Crins.cree(m, l, g); m.groupe.add(m.crins.maille); await cede(); if (l.capar !== 'aucun') { m.capar = await Caparacon.cree(m, l, g); m.groupe.add(m.capar.groupe) } return m
   }
   corne: Mesh | null = null; poil: Pelage | null = null

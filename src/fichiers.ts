@@ -15,6 +15,8 @@ const essais = new Set<{ c: AbortController; debut: number }>(), dormeurs = new 
 
 /** octets annoncés et reçus depuis l'ouverture de la page : une jauge compare deux instants */
 export const lus = { annonces: 0, recus: 0 }
+/** tenue quand la ligne ne porte plus rien depuis un moment : un fichier en appelle parfois un autre, juste après */
+export async function libre() { for (let n = 0; n < 3; n = essais.size || dormeurs.size ? 0 : n + 1) await new Promise(z => setTimeout(z, 50)) }
 /** la ligne devient mauvaise, ou redevient bonne */
 export const surLigne = (f: (mauvaise: boolean) => void) => { suivent.add(f) }
 const annonce = (m: boolean) => { if (m !== mauvaise) { mauvaise = m; for (const f of suivent) f(m) } }
