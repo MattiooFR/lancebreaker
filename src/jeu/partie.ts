@@ -85,7 +85,7 @@ export class Partie {
   images() { for (const i of new Set([this.im, this.imCine])) i?.libere(this.avenir ?? this.presentation); this.im = new Image(this.r, this.scene, this.cam, this.qualite, false, this.arene); this.imCine = this.qualite === 'fluide' ? this.im : new Image(this.r, this.scene, this.cam, this.qualite, true, this.arene, this.im); this.taille(); this.teinte() }
   teinte() { this.im.regle(this.arene); this.imCine.regle(this.arene) }
   taille() { this.aPoser = POSE; const q = this.qualite, p = Math.min(devicePixelRatio, belle(q) ? 2 : q === 'haute' ? 1.35 : .9), e = this.echelle * Math.min(1, Math.sqrt((q === 'ultra' ? 8.4e6 : 3.5e6) / (innerWidth * innerHeight * p * p))); this.im?.definition(e); this.imCine?.definition(e) /* l'image garde la taille de l'écran ; la scène est calculée sur 3,5 millions de points au plus (8,4 en ultra : toute la 4K), puis reconstituée */; Pelage.qualite = q; this.r.setPixelRatio(p); this.r.setSize(innerWidth, innerHeight); this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix() }
-  async temps(a: NomAmbiance) { await this.arene.changer(a); this.aPoser = POSE; this.def.calme(); mouille.value = ({ pluie: 1, neige: .35, plomb: .25 } as Record<string, number>)[a] ?? 0; this.son.ambiance(a); this.teinte() }
+  async temps(a: NomAmbiance) { await this.arene.changer(a); if (this.arene.ambiance !== a) return /* un autre temps a été préféré : ni sa pluie ni ses bruits */; this.aPoser = POSE; this.def.calme(); mouille.value = ({ pluie: 1, neige: .35, plomb: .25 } as Record<string, number>)[a] ?? 0; this.son.ambiance(a); this.teinte() }
   /** rend la mémoire graphique des anciens personnages, sauf ce qui sert encore à l'écran (modèles partagés) */
   private vide(vieux: Object3D[]) {
     const garde = new Set<unknown>(), pieces = (o: any) => [o.geometry, o.skeleton, ...(Array.isArray(o.material) ? o.material : [o.material]), o.customDepthMaterial].filter(x => x?.dispose)
@@ -104,9 +104,12 @@ export class Partie {
   }
   /** l'adversaire suivant et son temps, d'un coup. Leurs programmes graphiques se fabriquent d'abord ensemble, l'ancienne scène restant à l'écran ; demandés au premier dessin ils se feraient un par un, image figée, des dizaines de secondes la première fois */
   async recoit(a: NomAmbiance, l: Look | null) {
-    this.depuis = l && { ...lus, programmes: 0 }; const n = l && this.habille(l), pret = Promise.resolve(n).then(c => this.avenir = this.patiente(s => this.apprete(a, c, s)).finally(() => { this.avenir = null }))
-    this.arene.avant = pret; const q = this.temps(a); this.arene.avant = null; await q; const c = await n; if (c) this.pose(null, c)
+    this.depuis = l && { ...lus, programmes: 0 }; const v = this.venue, n = l && this.habille(l), pret = Promise.resolve(n).then(c => v !== this.venue ? null : this.avenir = this.patiente(s => this.apprete(a, c, s)).finally(() => { this.avenir = null }))
+    this.arene.avant = pret; const q = this.temps(a); this.arene.avant = null; await q; const c = await n; if (c) { if (v === this.venue) this.pose(null, c); else this.vide(this.quitte(c)) }
   }
+  /** choisi de nouveau alors qu'il n'a pas quitté la lice : vrai, rien à charger, et celui qui se préparait n'entrera pas, ni son temps. Faux : il faut le faire venir. */
+  reste(a: NomAmbiance, l: Look) { if (!this.la || this.arene.ambiance !== a || JSON.stringify(this.camps[1].look) !== JSON.stringify(l)) return false; this.venue = {}; this.arene.reste(); return true }
+  /** change quand on renonce à celui qui se prépare */ private venue: object | null = null
   /** l'adversaire du premier duel : tenu quand il peut combattre. Ses fichiers et ses programmes viennent pendant qu'on est déjà à l'atelier. */ premier: Promise<void> = Promise.resolve()
   private async vient(l: Look, /** la scène où il entrera a été dessinée à blanc */ blancs: Promise<unknown>) { this.depuis = { ...lus, programmes: 0 }; const c = await this.habille(l); await blancs; await (this.presentation = this.patiente(s => this.presente(c, s))); this.presentation = null; if (this.camps[1].c) this.vide(this.quitte(c)) /* un autre est entré entre-temps */; else this.attendu = c }
   private presentation: Promise<unknown> | null = null

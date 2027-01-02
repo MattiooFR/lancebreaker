@@ -7,7 +7,7 @@
 (function () {
   var pause = 250, plusTard = function (f) { pause = Math.min(pause * 2, 5000); setTimeout(f, pause) }
   function encore() { // rien n'a démarré : dès que le programme répond, la page repart
-    Promise.all([].map.call(document.querySelectorAll('script[type=module],link[rel=modulepreload]'), function (x) { return fetch(x.src || x.href).then(function (r) { if (!r.ok) throw r.status; return r.blob() }) })).then(function () { location.reload() }, function () {
+    Promise.all([].map.call(document.querySelectorAll('script[type=module][src],link[rel=modulepreload]'), function (x) { return fetch(x.src || x.href).then(function (r) { if (!r.ok) throw r.status; return r.blob() }) })).then(function () { location.reload() }, function () {
       if (pause > 1000) document.body.textContent = 'Connexion difficile. Le chargement reprendra tout seul. / Connection trouble. Loading will resume by itself.'
       plusTard(encore)
     })
@@ -19,10 +19,17 @@
   }, true)
 })()
 </script>
+<script>
+// Ni programme ni erreur : la ligne s'est peut-être tue. On le dit (le programme efface ce mot en arrivant), puis une demande oblige le navigateur à vérifier sa connexion : morte, l'erreur arrive enfin et la page se reprend, voir ci-dessus. Avant les styles : un script placé après eux les attend, et eux aussi peuvent se taire.
+[5000, 11000].forEach(function (ms) { setTimeout(function () {
+  var p = document.getElementById('attend'); if (!p) return
+  p.hidden = false; if (ms > 5000) fetch('', { method: 'HEAD', cache: 'no-store' }).catch(function () {})
+}, ms) })
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Brise-lance</title><meta name="description" content="Joute médiévale en vue subjective. Choisissez votre monture, vos armes, vos couleurs, et tenez en selle.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 3h24v13c0 7-6 11-12 14C10 27 4 23 4 16z' fill='%23a11d1b'/%3E%3Cpath d='M16 3h12v13c0 7-6 11-12 14z' fill='%2317161a'/%3E%3Cpath d='M5 27 27 5' stroke='%23e9c25b' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./polices.css"><link rel="stylesheet" href="/src/ui/style.css">
 </head>
-<body><div id="scene"></div><div id="ui"></div><script type="module" src="/src/main.ts"></script></body>
+<body><div id="scene"></div><div id="ui"><p id="attend" hidden>Connexion difficile. Le chargement reprendra tout seul. / Connection trouble. Loading will resume by itself.</p></div><script type="module" src="/src/main.ts"></script></body>
 </html>
