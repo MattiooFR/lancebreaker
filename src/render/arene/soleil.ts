@@ -35,18 +35,18 @@ function filtre(cadre: { value: { x: number; y: number } }, profondeur: Noeud, o
     const phi = interleavedGradientNoise(screenCoordinate.xy.add(grain)).mul(Math.PI * 2).toVar()
     const cherche = vec2(maxi * 0.8).div(cadre as Noeud).toVar()
     const somme = float(0).toVar(), nb = float(0).toVar()
-    for (let i = 0; i < 5; i++) {
+    t.Loop(5, ({ i }: Noeud) => {
       const uv = shadowCoord.xy.add(vogelDiskSample(i, 5, phi).mul(cherche))
       const z = textureLoad(depthTexture, ivec2(uv.mul(taille)).clamp(ivec2(0), ivec2(taille).sub(1))).r
       const devant = z.lessThan(shadowCoord.z)
       somme.addAssign(devant.select(z, 0)); nb.addAssign(devant.select(1, 0))
-    }
+    })
     const r = float(1).toVar()
     If(nb.greaterThan(0), () => {
       const ecart = shadowCoord.z.sub(somme.div(nb)).mul(profondeur).max(0)
       const flou = vec2(ecart.mul(ouverture).clamp(mini, maxi)).div(cadre as Noeud).toVar()
       const a = float(0).toVar()
-      for (let i = 0; i < n; i++) a.addAssign(texture(depthTexture, shadowCoord.xy.add(vogelDiskSample(i, n, phi).mul(flou))).compare(shadowCoord.z))
+      t.Loop(n, ({ i }: Noeud) => { a.addAssign(texture(depthTexture, shadowCoord.xy.add(vogelDiskSample(i, n, phi).mul(flou))).compare(shadowCoord.z)) })
       r.assign(a.div(n))
     })
     return r
@@ -96,9 +96,12 @@ export class OmbreDeuxCadres extends ShadowBaseNode {
       ;(this as Noeud).setupShadowPosition(builder)
       const p = (this.matPres as Noeud).mul(shadowPositionWorld).xyz
       const bord = max(p.x.abs(), p.y.abs()).toVar(), r = float(1).toVar()
-      If(bord.lessThan(0.90), () => { r.assign(this.nPres) })
-        .ElseIf(bord.lessThan(0.985), () => { r.assign(mix(this.nPres, this.nLoin, smoothstep(0.90, 0.985, bord))) })
-        .Else(() => { r.assign(this.nLoin) })
+      // chaque cadre n'est écrit qu'une fois : à deux, leurs filtres faisaient un tiers du texte de chaque programme, donc du chargement
+      If(bord.lessThan(0.985), () => { r.assign(this.nPres) })
+      If(bord.greaterThanEqual(0.90), () => {
+        const l = float(this.nLoin).toVar()
+        If(bord.lessThan(0.985), () => { r.assign(mix(r, l, smoothstep(0.90, 0.985, bord))) }).Else(() => { r.assign(l) })
+      })
       return vec3(r)
     })()
   }

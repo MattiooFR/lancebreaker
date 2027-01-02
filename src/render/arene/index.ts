@@ -30,7 +30,7 @@ export interface Arene {
   changer(a: NomAmbiance): Promise<void>
   /** ce qui doit être fini, en plus, avant que le prochain temps demandé se montre */
   avant: Promise<unknown> | null
-  /** montre ce que ce temps-là montre (torches, sol enneigé), le temps de `f` : rien n'est dessiné entre-temps */
+  /** montre ce que ce temps-là montre (flammes, sol enneigé), le temps de `f` : rien n'est dessiné entre-temps */
   essaie(a: NomAmbiance, f: () => void): Promise<void>
   /** foyer = là où l'action se passe : l'ombre haute définition s'y recentre */
   maj(dt: number, t: number, camera: Camera, foyer: Vector3): void
@@ -96,7 +96,7 @@ export async function creerArene(renderer: WebGPURenderer, scene: Scene, ambianc
     groupe, soleil, ambiance, avant: null, spectateurs: foule.nombre,
     reglages: { exposition: 1, brume: 0, teinte: AMBIANCES[ambiance].teinte },
     async essaie(a, f) {
-      const pose = (x: NomAmbiance) => { const A = AMBIANCES[x]; feux.visible = flamme.visible = A.torches > 0; particules.regle(x); sol.montre(A.sol[2] > 0) }
+      const pose = (x: NomAmbiance) => { const A = AMBIANCES[x]; flamme.visible = A.torches > 0; particules.regle(x); sol.montre(A.sol[2] > 0) }
       await sol.prepare(AMBIANCES[a].sol[2] > 0); pose(a); try { f() } finally { pose(arene.ambiance) }
     },
     async changer(a) {
@@ -112,7 +112,7 @@ export async function creerArene(renderer: WebGPURenderer, scene: Scene, ambianc
       U.cielHaut.value.setRGB(c.zenith[0], c.zenith[1], c.zenith[2]).lerp(new Color().setRGB(c.horizonOppose[0], c.horizonOppose[1], c.horizonOppose[2]), 0.5)
       U.brumeSoleil.value.setRGB(c.horizonSoleil[0] * A.dore[0], c.horizonSoleil[1] * A.dore[1], c.horizonSoleil[2] * A.dore[2]).multiplyScalar(A.brumeGain)
       U.brumeOmbre.value.setRGB(c.horizonOppose[0], c.horizonOppose[1], c.horizonOppose[2]).multiplyScalar(A.brumeOmbreGain)
-      U.brume.value.fromArray(A.brume); U.sol.value.fromArray(A.sol); U.force.value = A.vent; U.disque.value = A.disque; U.nette.value = A.nette; U.torches.value = A.torches; feux.visible = flamme.visible = A.torches > 0
+      U.brume.value.fromArray(A.brume); U.sol.value.fromArray(A.sol); U.force.value = A.vent; U.disque.value = A.disque; U.nette.value = A.nette; U.torches.value = A.torches; flamme.visible = A.torches > 0
       arene.reglages = { exposition: A.exposition, brume: A.brume[0], teinte: A.teinte }
       particules.regle(a); sol.enneige(A.sol[2] > 0); ombre.rafraichir()
     },

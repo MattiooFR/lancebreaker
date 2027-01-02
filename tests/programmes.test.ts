@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { Mesh, NodeFrame, PointLight, REVISION, Scene, WebGPURenderer } from 'three/webgpu'
 // @ts-expect-error : pièce interne, sans types
 import Pipelines from 'three/src/renderers/common/Pipelines.js'
-import { Programmes, toutMontre } from '../src/render/programmes'
+import { Programmes, toutMontre, unParUn } from '../src/render/programmes'
 /** fausse carte graphique : `dessine(nom)` demande un programme comme le fait three ; `finis` les termine */
 function carte() {
   const finis: (() => void)[] = [], vus: string[] = [], proto = { createRenderPipeline(o: { material: { name: string } }, p: Promise<void>[] | null) { vus.push(o.material.name + (p ? ' ensemble' : ' à la file')); p?.push(new Promise(z => finis.push(z))) } }
@@ -24,6 +24,14 @@ test('trois programmes à la fois pour Firefox, chacun avec sa propre descriptio
   const backend = { device, createRenderPipeline(o: { material: { name: string } }, p: Promise<void>[]) { d.label = o.material.name; d.multisample.count++; p.push(device.createRenderPipelineAsync(d)); d.label = '' } }, P = new Programmes({ backend, _nodes: { nodeFrame: { update() { } } } } as unknown as WebGPURenderer, 3)
   P.blanc(() => { for (const name of 'abcdef') (backend as any).createRenderPipeline({ material: { name } }, null) }); let fini = false; void P.attend().then(() => { fini = true }); expect(vus).toEqual(['a1', 'b2', 'c3'])
   finis[1](); await vi.advanceTimersByTimeAsync(1); expect(vus).toEqual(['a1', 'b2', 'c3', 'd4']); await vi.advanceTimersByTimeAsync(21000); expect(fini).toBe(true); expect(vus).toEqual(['a1', 'b2', 'c3', 'd4', 'e5', 'f6']); expect(Object.keys(device)).toEqual([])
+})
+test('en pleine partie, Firefox fabrique un programme à la fois et montre une image entre deux ; un refus ou un silence ne retient pas les autres', async () => {
+  vi.useFakeTimers(); const finis: [() => void, (e: Error) => void][] = [], vus: string[] = [], images: (() => void)[] = [], prets: string[] = [], d = { label: '', multisample: { count: 1 } }; vi.stubGlobal('requestAnimationFrame', (f: () => void) => images.push(f))
+  const device = { createRenderPipelineAsync(d: { label: string }) { vus.push(d.label); return new Promise<void>((ok, non) => finis.push([ok, non])) } }; unParUn({ backend: { device } } as unknown as WebGPURenderer); const passe = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+  for (const l of 'abcde') { d.label = l; device.createRenderPipelineAsync(d).then(() => prets.push(l), () => prets.push(l + ' refusé')) } await passe(1); expect(vus).toEqual(['a'])
+  finis[0][0](); await passe(50); expect([prets, vus]).toEqual([['a'], ['a']]) /* prêt, mais l'image n'est pas encore passée */; images.shift()!(); await passe(1); expect(vus).toEqual(['a', 'b'])
+  finis[1][1](new Error('refusé')); await passe(101) /* onglet caché : aucune image ne vient */; expect([prets, vus]).toEqual([['a', 'b refusé'], ['a', 'b', 'c']])
+  await passe(19000); expect(vus).toEqual(['a', 'b', 'c']); await passe(1200); expect(vus).toEqual(['a', 'b', 'c', 'd']); vi.unstubAllGlobals()
 })
 test('à blanc, tout ce que porte la scène est montré puis rangé comme avant ; une lampe éteinte le reste', () => {
   const c = carte(), P = new Programmes(c.r), scene = new Scene(), lame = new Mesh(), lampe = new PointLight(), vu: boolean[][] = []; lame.visible = lampe.visible = false; scene.add(lame, lampe)
