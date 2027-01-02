@@ -138,12 +138,12 @@ export class Particules {
    * Pose pluie, neige, poussière et braises sur une image déjà lissée par l'antialiasing temporel, qui sinon les efface.
    * `image` : couleur après TRAA ; `profondeur` : texture de profondeur de la passe principale.
    */
-  compose(image: Noeud, profondeur: Noeud, camera: Camera): Noeud {
+  compose(image: Noeud, profondeur: Noeud, camera: Camera, etape: (n: Noeud) => Noeud = n => n): Noeud {
     const scene = new Scene(); scene.add(this.groupe)
     const fond = perspectiveDepthToViewZ(profondeur.sample(screenUV).r, cameraNear, cameraFar), masque = smoothstep(0, 0.12, positionView.z.sub(fond))
     for (const e of this.ecrit) e(masque, fond)
     for (const m of this.mats) m.mrtNode = null
-    const p = pass(scene, camera, { depthBuffer: false }); p.name = 'particules'
+    const p = etape(pass(scene, camera, { depthBuffer: false })); p.name = 'particules'
     const c = p.getTextureNode(); void uniform
     return vec4(image.rgb.mul(c.a.oneMinus().clamp(0, 1)).add(c.rgb), 1)
   }
