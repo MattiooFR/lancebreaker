@@ -66,9 +66,11 @@ export class Sol {
 
   /** La neige coûte quatre lectures de texture : elle a sa propre matière, prise seulement quand il y en a. */
   enneige(oui: boolean): void {
-    for (const n of this.niveaux) for (const m of n.m) m.material = this.mats[oui ? 1 : 0]
+    this.montre(oui)
     if (!oui && this.neige.prise) { (this.neige.c.value as DataTexture).dispose(); (this.neige.n.value as DataTexture).dispose(); this.neige.prise = null }
   }
+
+  montre(neige: boolean): void { for (const n of this.niveaux) for (const m of n.m) m.material = this.mats[neige ? 1 : 0] }
 
   static async cree(q: Qualite): Promise<Sol> {
     const s = new Sol(); await s.charge(q); return s

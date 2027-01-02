@@ -2,6 +2,7 @@
 // recalée selon l'endroit où se trouve le cavalier, plus la masse sombre de sa propre monture. Refait seulement quand le temps change.
 import { CubeCamera, CubeRenderTarget, CubeTexture, Frustum, HalfFloatType, Matrix4, type Mesh, Node, NodeUpdateType, type Object3D, type PerspectiveCamera, RendererUtils, Vector3, Color, type Scene, type Texture, type WebGPURenderer } from 'three/webgpu'
 import { T } from './matieres'
+import { toutMontre } from './programmes'
 const { uniform, vec3, float, cubeTexture, positionWorld, max, min, dot, mix, smoothstep, length } = T
 /** hauteur du point de vue : au-dessus de la lice, à hauteur d'épaule d'un cavalier */
 const OEIL = new Vector3(0, 2.15, 0), vide = new CubeTexture(); (vide as any).isRenderTargetTexture = true
@@ -14,9 +15,12 @@ class Photo {
   private face = 7; private connues = new WeakSet<Object3D>(); private lot = 8
   maj(r: WebGPURenderer, s: Scene, frame: number) {
     if (this.occupe || this.image === frame) return; this.image = frame; const a = s.children.find(o => o.name === 'arene'), e = s.environment; if (!e) return
-    const c = e.uuid + (a ? 'a' : ''); if (c !== this.cle) { this.cle = c; this.attente = a ? 14 : -1; this.ciel(r, s); if (a) { this.face = 0; return } } else if (this.attente > 0 && this.face === 7 && --this.attente === 0) this.face = 0 // seconde prise, quand tout le décor est arrivé
+    const c = e.uuid + (a ? 'a' : ''); if (c !== this.cle) { this.cle = c; this.attente = a ? 14 : -1; this.ciel(r, s); if (a) { this.face = 0; if (!toutMontre) return } } else if (this.attente > 0 && this.face === 7 && --this.attente === 0) this.face = 0 // seconde prise, quand tout le décor est arrivé
+    if (toutMontre) { if (a && !this.vue) { this.vue = true; this.lot = Infinity; this.face = 5; this.etape(r, s, a); this.etape(r, s, a) } return } // une face avec tout le décor, puis le flou : tous leurs programmes
     if (a && this.face < 7) this.etape(r, s, a)
   }
+  private vue = false
+  neuve() { this.cle = ''; this.image = -1; this.lot = 8 }
   /** première image : le ciel seul, déjà prêt */
   private ciel(r: WebGPURenderer, s: Scene) { this.occupe = true; try { const e = s.environment as any, q = e.isPMREMTexture ? null : (this.pc = (r as any).getPMREMGenerator().fromEquirectangular(e, this.pc ?? undefined)); this.tex = q ? q.texture : e; this.gain = s.environmentIntensity } finally { this.occupe = false } }
   /** ensuite l'arène, une face par image au plus, puis le flou : aucune image ne porte tout le travail */
@@ -34,17 +38,26 @@ class Photo {
       for (const o of neuves.slice(0, this.lot)) this.connues.add(o); if (neuves.length) this.lot = Math.round(Math.min(14, Math.max(4, this.lot * Math.min(1.3, BUDGET / Math.max(1, performance.now() - t))))); if (!calques.length) this.face++
     } finally { this.occupe = false }
   }
+  /** chaque temps verse sa lumière dans la même texture : seule la version dit que la photo est à refaire */
+  private versee = -1; suit(e: Texture) { if (e.pmremVersion !== this.versee) { this.versee = e.pmremVersion; this.cle = '' } }
+  /** demande d'avance, ensemble, les programmes de la prochaine photo : `s` ne porte que l'arène à venir, et rien n'est dessiné */
+  prepare(r: WebGPURenderer, s: Scene, suivi: () => void): Promise<void> | undefined {
+    if (!this.cube || !this.cam) return; const st = RendererUtils.resetRendererState(r as any, {} as any); (r as any).toneMapping = 0; try { r.setRenderTarget(this.cube, 0); return r.compileAsync(s, this.cam.children[0] as PerspectiveCamera, null, suivi) } finally { RendererUtils.restoreRendererState(r as any, st) }
+  }
 }
 const photos = new WeakMap<object, Photo>()
+/** la photo de l'arène est à reprendre depuis le début */
+export const refaitReflets = (r: WebGPURenderer) => photos.get(r)?.neuve()
 export interface Voisin { centre: { value: Vector3 }; axe: { value: Vector3 }; rayon: { value: number }; couleur: { value: Color } }
 /** la monture sous le cavalier : une capsule qui cache le décor dans les reflets */
 export const voisin = (): Voisin => ({ centre: uniform(new Vector3(0, -50, 0)), axe: uniform(new Vector3(0, 0, 1)), rayon: uniform(.36), couleur: uniform(new Color(.05, .03, .02)) })
+export const prepareReflets = (r: WebGPURenderer, s: Scene, suivi: () => void) => photos.get(r)?.prepare(r, s, suivi)
 export class Reflets extends (Node as any) {
   static get type() { return 'RefletsArene' }
   private t: any; private lod: any; private inv: any
   constructor(private v: Voisin | null = null) { super('vec3'); const S = this as any; S.updateBeforeType = NodeUpdateType.RENDER; this.t = cubeTexture(vide); this.lod = uniform(0); this.inv = uniform(1) }
   updateBefore(f: any) {
-    const r = f.renderer as WebGPURenderer; let p = photos.get(r); if (!p) photos.set(r, p = new Photo()); if (!f.scene?.environment) return; p.maj(r, f.scene, f.frameId); if (p.tex === vide) return
+    const r = f.renderer as WebGPURenderer; let p = photos.get(r); if (!p) photos.set(r, p = new Photo()); if (!f.scene?.environment) return; if (!(r as any)._precompilationState /* rien n'est dessiné : la photo serait vide */) { p.suit(f.scene.environment); p.maj(r, f.scene, f.frameId) } if (p.tex === vide) return
     const m = (p.tex as any).mipmaps; this.t.value = p.tex; this.lod.value = (m?.length ?? 1) - 1; this.inv.value = p.gain / Math.max(1e-4, f.scene.environmentIntensity)
   }
   setup(b: any) {
