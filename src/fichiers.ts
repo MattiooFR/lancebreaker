@@ -13,6 +13,8 @@ let demandes = 0, montre: ReturnType<typeof setInterval> | undefined, vu = 0, /*
 let fermee = false, /** celui qui essaie pendant que la porte est fermée */ eclaireur: object | null = null, rates = 0; const file: (() => void)[] = []
 const essais = new Set<{ c: AbortController; debut: number }>(), dormeurs = new Set<() => void>(), suivent = new Set<(mauvaise: boolean) => void>()
 
+/** octets annoncés et reçus depuis l'ouverture de la page : une jauge compare deux instants */
+export const lus = { annonces: 0, recus: 0 }
 /** la ligne devient mauvaise, ou redevient bonne */
 export const surLigne = (f: (mauvaise: boolean) => void) => { suivent.add(f) }
 const annonce = (m: boolean) => { if (m !== mauvaise) { mauvaise = m; for (const f of suivent) f(m) } }
@@ -28,14 +30,14 @@ globalThis.addEventListener?.('online', () => { for (const f of [...dormeurs]) f
 const dort = (ms: number) => new Promise<void>(ok => { const f = () => { clearTimeout(w); dormeurs.delete(f); ok() }, w = setTimeout(f, ms); dormeurs.add(f) })
 
 async function essaie(url: string): Promise<Response> {
-  const e = { c: new AbortController(), debut: temps }; essais.add(e)
+  const e = { c: new AbortController(), debut: temps }; let reste = 0; essais.add(e)
   try {
     const r = await fetch(url, { signal: e.c.signal }), type = r.headers.get('content-type') ?? '', encore = r.status >= 500 || r.status === 408 || r.status === 429
     if (encore) { void r.body?.cancel(); throw new Error(`${url} : ${r.status}`) }
     recu(); if (!r.ok || /html/.test(type) /* le serveur de développement répond la page d'accueil à la place d'un fichier absent */) { void r.body?.cancel(); throw new Absent(`Fichier absent : ${url} (${r.status})`) }
-    const b: BlobPart[] = []; if (r.body) for (const l = r.body.getReader(); ;) { const { done, value } = await l.read(); if (done) break; b.push(value); recu() }
+    reste = +(r.headers.get('content-length') ?? 0); lus.annonces += reste; const b: BlobPart[] = []; if (r.body) for (const l = r.body.getReader(); ;) { const { done, value } = await l.read(); if (done) break; b.push(value); lus.recus += value.length; reste -= value.length; recu() }
     return new Response(new Blob(b, { type }), { headers: { 'content-type': type } })
-  } finally { essais.delete(e) }
+  } finally { essais.delete(e); lus.annonces -= reste /* coupé en route, il sera annoncé de nouveau ; servi serré, il a donné plus que prévu */ }
 }
 
 /** La réponse, entière et bonne : `.blob()`, `.json()` et `.arrayBuffer()` n'échouent plus en route. N'échoue que si le fichier n'existe pas. */

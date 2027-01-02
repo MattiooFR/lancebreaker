@@ -11,6 +11,7 @@ import { geometrie, pose, Squelette } from './modeles'
 import type { Look } from './apparence'
 import { Crins } from './crins'
 import { racines } from './pelage-fixes'
+import { cede } from '../cede'
 import { Caparacon } from './tissu'
 const { smoothstep, vec3, mix } = T
 export class Monture {
@@ -18,7 +19,7 @@ export class Monture {
   constructor(readonly espece: Espece, readonly look: Look) { const o = MONTURES[espece].os; this.noms = o.map(b => b.nom); this.tetes = o.map(b => b.tete as V3); this.par = o.map(b => b.parent ? this.noms.indexOf(b.parent) : -1); this.s = look.taille }
   static async cree(l: Look) {
     const m = new Monture(l.espece, l), te = Object.fromEntries(m.noms.map((n, i) => [n, m.tetes[i]])), g = await geometrie('../pelage/' + l.espece, te); 
-    m.sk = new Squelette(m.noms, m.tetes, g.userData.os); m.poil = await Pelage.cree(m, l, g); m.robe = m.poil.robe; m.maille = m.poil.maille; m.groupe.add(m.poil.groupe); m.harnais = await Harnais.cree(m, l, g); m.groupe.add(m.harnais.groupe); if (l.corne && (l.espece === 'cheval' || l.espece === 'poney')) m.licorne(); g.userData.racines ??= await racines(l.espece); m.crins = new Crins(m, l, g); m.groupe.add(m.crins.maille); if (l.capar !== 'aucun') { m.capar = await Caparacon.cree(m, l, g); m.groupe.add(m.capar.groupe) } return m
+    m.sk = new Squelette(m.noms, m.tetes, g.userData.os); m.poil = await Pelage.cree(m, l, g); m.robe = m.poil.robe; m.maille = m.poil.maille; m.groupe.add(m.poil.groupe); await cede(); m.harnais = await Harnais.cree(m, l, g); m.groupe.add(m.harnais.groupe); if (l.corne && (l.espece === 'cheval' || l.espece === 'poney')) m.licorne(); g.userData.racines ??= await racines(l.espece); await cede(); m.crins = await Crins.cree(m, l, g); m.groupe.add(m.crins.maille); await cede(); if (l.capar !== 'aucun') { m.capar = await Caparacon.cree(m, l, g); m.groupe.add(m.capar.groupe) } return m
   }
   corne: Mesh | null = null; poil: Pelage | null = null
   private licorne() { const g = new CylinderGeometry(.002, .021, .42, 20, 40), P = g.attributes.position as BufferAttribute; for (let i = 0; i < P.count; i++) { const y = P.getY(i), a = Math.atan2(P.getX(i), P.getZ(i)), k = 1 + .16 * Math.sin(a * 2 + y * 60); P.setX(i, P.getX(i) * k); P.setZ(i, P.getZ(i) * k) } g.translate(0, .19, 0); g.rotateX(-.75); g.computeVertexNormals(); const m = new MeshPhysicalNodeMaterial({ roughness: .3, clearcoat: .5 }); m.colorNode = mix(vec3(.72, .60, .42), vec3(.92, .88, .80), smoothstep(-.1, .3, T.positionLocal.y)); const e = this.corne = new Mesh(g, m); e.castShadow = e.receiveShadow = true; e.matrixAutoUpdate = false; this.groupe.add(e) }

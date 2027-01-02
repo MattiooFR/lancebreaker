@@ -15,6 +15,7 @@ import { breloque, CACHE, creuxDe, HE, selle, type Etrier } from './harnais-sell
 import { T } from './matieres'
 import { bride, chanfrein, CRINET, crinet as lames, type Atelier } from './harnais-tete'
 import type { Monture } from './monture'
+import { cede } from '../cede'
 /** partie de l'encolure couverte par la crinière d'acier (z au repos), ou null */
 export const crinet = (l: Look): { z0: number; z1: number } | null => { const c = l.chanfrein ? CRINET[l.espece] : undefined; return c ? { z0: c[0], z1: c[1] } : null }
 /** endroit de la monture (au repos, en mètres) entièrement caché sous le cuir de la selle : la peau, le poil et la housse y sont inutiles et gêneraient la jambe */
@@ -26,11 +27,11 @@ interface Pend { b: number; p: V3; n: V3; k: Poids; l: number }
 interface Ouvrage { cuir: BufferGeometry; metal: BufferGeometry; etoffe: BufferGeometry; sup: V3[]; pend: Pend[]; mors: [V3, V3]; etriers: [Etrier, Etrier]; rene: number; lr: number; tronc: Carte; cou: Carte; seuils: number[]; faces: number }
 const faits = new Map<string, Ouvrage>()
 /** toute la géométrie d'un harnais, gardée tant que le choix ne change pas */
-function ouvrage(mo: Monture, l: Look, g: BufferGeometry): Ouvrage {
+async function ouvrage(mo: Monture, l: Look, g: BufferGeometry): Promise<Ouvrage> {
   const cle = [l.espece, l.taille, l.capar, l.chanfrein, l.armure, l.corne, l.meuble === 'aucun', g.uuid].join(), v = faits.get(cle); if (v) { faits.delete(cle); faits.set(cle, v); return v }
   const D = MONTURES[l.espece], n0 = mo.sk.os.length, sup: V3[] = [], pend: Pend[] = [], cuir = new Piece(), metal = new Piece(), etoffe = new Piece(), k = 1 / l.taille
   const A: Atelier = { e: l.espece, l, g, k, cuir, metal, etoffe, os: n => mo.sk.idx[n], neuf: p => { sup.push(p); return n0 + sup.length - 1 }, breloque: (p, n, w, t) => { const b = n0 + sup.length; sup.push(p); pend.push({ b, p, n, k: w, l: .062 * t }); breloque(A, p, n, t, b) } }
-  const mors = bride(A); if (l.chanfrein) { chanfrein(A); lames(A) } const { etriers, tronc } = selle(A)
+  const mors = bride(A); if (l.chanfrein) { chanfrein(A); lames(A) } await cede(); const { etriers, tronc } = selle(A); await cede()
   // rênes : une seule lanière plate, du mors droit au mors gauche en passant par la main
   const S = D.siege, main: V3 = [-.10 * k, S[1] + .24 * k, S[2] - .345 * k], lr = Math.hypot(...sub(main, mors[0])) * 1.075, l0 = lr / (NR - 1), rene = n0 + sup.length; for (let i = 0; i < N; i++) sup.push([0, 1.5, -i * l0])
   const tour = (b: number, q: number): Noeud[] => [[-.060, -.0044, -1], [-.030, -.0046, -1], [-.004, -.0050, -1], [.0035, -.0022, -.3], [.0040, .0010, .5]].map(([z, y, n]) => ({ p: [0, 1.5 + y, b === rene ? z : -(N - 1) * l0 - z * q] as V3, n: [0, n, b === rene ? Math.sign(z) * (1 - Math.abs(n)) : -Math.sign(z) * (1 - Math.abs(n))] as V3, k: lie(b) })), R: Noeud[] = [], m = (N - 1) * 6; for (let i = 0; i <= m; i++) { const f = i / 6, j = Math.min(N - 2, Math.floor(f)), t = f - j; R.push({ p: [0, 1.5, -f * l0], n: [0, 1, 0], k: { i: [rene + j, rene + j + 1, 0, 0], w: [1 - t, t, 0, 0] } }) } ruban(cuir, R, { l: .0195, e: .0034, g: CUIR.bride + COUSU, dos: true, bombe: .0004 }); for (const i of [2, m - 2]) boucle(metal, cuir, R[i].p, [0, 0, i > 2 ? 1 : -1], [0, 1, 0], .0195, METAL.laiton, CUIR.bride, R[i].k, .0034)
@@ -45,7 +46,7 @@ export class Harnais {
   groupe = new Group(); chanfrein: SkinnedMesh | null = null; selle!: Group; faces = 0; private o!: Ouvrage; private m!: Matieres; private os: Bone[] = []; private rene = new Brin(N, .1, () => 1, 2.2, .10); private etr = [0, 1].map(() => new Brin(4, .1, i => i === 3 ? .15 : 1, .9, .05)); private pend!: Float64Array; private neufs = 0; private tt = 0; private avx = 0; private avy = 0; private avz = 0; private passe = false; private ip = [IO.piedD, IO.piedG]
   private iDos = 0; private iTete = 0; private iCou: number[] = []; private rc = new Float64Array(4 * 12); private rd = new Float64Array(12); private dx = 0; private dy = 0; private dz = 0; private s = 1; private marge = .012; private margeT = .02; private prise = new Float64Array(3); private sel = [0, 0, 0]; /** place des chevilles dans les étriers (repos), et pieds chaussés ou non */ private pose: V3[] = []; private dans = [true, true]; private tenue = false; private loc: Float64Array[] = []
   static async cree(m: Monture, l: Look, g: BufferGeometry) {
-    const h = new Harnais(); h.m = await matieres(l); const o = h.o = ouvrage(m, l, g); h.faces = o.faces; const sup = o.sup.map(() => { const b = new Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b }), sk = new Skeleton([...m.sk.os, ...sup], [...m.sk.sk.boneInverses, ...o.sup.map(p => new Matrix4().makeTranslation(-p[0], -p[1], -p[2]))]); h.os = sk.bones
+    const h = new Harnais(); h.m = await matieres(l); const o = h.o = await ouvrage(m, l, g); h.faces = o.faces; const sup = o.sup.map(() => { const b = new Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b }), sk = new Skeleton([...m.sk.os, ...sup], [...m.sk.sk.boneInverses, ...o.sup.map(p => new Matrix4().makeTranslation(-p[0], -p[1], -p[2]))]); h.os = sk.bones
     for (const [ge, ma] of [[o.cuir, h.m.cuir], [o.metal, h.m.metal], [o.etoffe, h.m.etoffe]] as const) { const e = new SkinnedMesh(ge, ma); e.bind(sk, new Matrix4()); e.frustumCulled = false; e.castShadow = e.receiveShadow = true; e.matrixAutoUpdate = false; h.groupe.add(e); if (ge === o.metal) h.chanfrein = e } h.selle = h.groupe
     h.pend = new Float64Array(o.pend.length * 12); h.iDos = m.noms.indexOf('dos'); h.iTete = m.noms.indexOf('tete'); h.iCou = OSCOU.map(n => m.noms.indexOf(n)); h.marge = l.capar === 'complet' ? .072 : .016; h.margeT = l.capar === 'complet' ? .070 : .02
     const jb = jambe(l.espece, l.taille).cheville, S0 = MONTURES[l.espece].siege; h.pose = [1, -1].map(q => [q * jb[0] / l.taille, S0[1] + jb[1] / l.taille, S0[2] + jb[2] / l.taille] as V3)
