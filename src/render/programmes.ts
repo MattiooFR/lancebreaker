@@ -42,6 +42,16 @@ export class Programmes {
   /** rend la main quand tout ce qui a été demandé est prêt, ou quand plus rien n'avance */
   async attend() {
     const tous = Promise.all(this.L); while (this.prets < this.L.length && performance.now() - this.t < PATIENCE) await Promise.race([tous, new Promise(z => setTimeout(z, 500))])
-    /* ce qui patientait encore part d'un coup, et le navigateur reprend la main */ this.ensemble = Infinity; this.lance(); delete (this.r as any).backend.device?.createRenderPipelineAsync
+    /* ce qui patientait encore part d'un coup, et le navigateur reprend la main */ this.ensemble = Infinity; this.lance(); delete (this.r as any).backend.device?.createRenderPipelineAsync; if (ENSEMBLE < Infinity) unParUn(this.r)
+  }
+}
+/** la prochaine image est partie à l'écran ; onglet caché, il n'y en a pas : pas plus d'un dixième de seconde */
+const uneImage = () => new Promise<void>(z => { requestAnimationFrame(() => setTimeout(z)); setTimeout(z, 100) })
+/** Une fois le jeu lancé, dans Firefox : ce qu'on prépare d'avance (l'adversaire suivant et son temps) se fabrique un programme à la fois, avec une image entre deux. Demandés d'un coup, ils figeaient l'écran jusqu'à 17 s d'affilée (01/01/2027). */
+export function unParUn(r: WebGPURenderer) {
+  const D = (r as any).backend.device as GPUDevice | undefined, fait = D?.createRenderPipelineAsync; if (!D || !fait) return; let tour: Promise<unknown> = Promise.resolve()
+  D.createRenderPipelineAsync = x => {
+    const d = { ...x, multisample: { ...x.multisample } } /* three les réutilise */, avant = tour, p = avant.then(() => fait.call(D, d))
+    tour = avant.then(() => Promise.race([p.catch(() => { }), new Promise(z => setTimeout(z, PATIENCE)) /* un programme qui ne vient jamais ne retient pas les autres */])).then(uneImage); return p
   }
 }

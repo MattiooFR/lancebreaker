@@ -1,10 +1,10 @@
-/** Feux de la nuit : une seule « lumière » qui évalue, pour chaque point, les quatre torches les plus proches des deux rangées. Aucune ne porte d'ombre. */
+/** Feux de la nuit : une seule « lumière » qui évalue, pour chaque point, les quatre torches les plus proches des deux rangées. Aucune ne porte d'ombre. Toujours visible pour three, même de jour (tests/lumieres.test.ts). */
 import { AdditiveBlending, AnalyticLightNode, BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Light, Mesh, MeshBasicNodeMaterial, type DataTexture, type NodeBuilder } from 'three/webgpu'
 import { t, type Noeud } from './outils'
 import { U } from './etat'
 import type { Torche } from './enceinte'
 
-const { attribute, float, vec2, vec3, vec4, uv, texture, positionGeometry, positionWorld, cameraViewMatrix, roughness, varying, mix, smoothstep, max, sin, floor, fract, mrt, dot } = t
+const { If, Loop, attribute, float, vec2, vec3, vec4, uv, texture, positionGeometry, positionWorld, cameraViewMatrix, roughness, varying, mix, smoothstep, max, sin, floor, fract, mrt, dot } = t
 
 /** Deux rangées de torches ; aux deux bouts, là où les cavaliers attendent, elles deviennent de grands braseros plus proches de la piste. */
 export const RANGEE = { x: 7, z0: -52, pas: 8, n: 14, y: 2.72, xb: 4.5, yb: 1.85, bout: 40, force: 3.1 }
@@ -20,16 +20,16 @@ class NoeudTorcheres extends (AnalyticLightNode as unknown as new (l: Light) => 
   setup(builder: NodeBuilder): void {
     const poli = roughness.toVar()
     const p = positionWorld, k = p.z.sub(RANGEE.z0).div(RANGEE.pas), b = floor(k)
-    for (const s of [-1, 1]) for (const d of [0, 1]) {
-      const i = b.add(d), z = i.mul(RANGEE.pas).add(RANGEE.z0), dedans = max(i.negate(), i.sub(RANGEE.n - 1)).lessThan(0.5).select(1, 0), id = i.add(s * 20)
+    // de jour aussi, derrière une question : une lumière de plus ou de moins ferait refaire tous les programmes, 90 à la première nuit, 27 s figées dans Firefox. Une boucle et non quatre copies : le chargement n'en est pas plus long.
+    If(U.torches.greaterThan(0), () => { Loop(4, ({ i: q }: Noeud) => {
+      const s = q.lessThan(2).select(-1, 1), i = b.add(float(q.mod(2))), z = i.mul(RANGEE.pas).add(RANGEE.z0), dedans = max(i.negate(), i.sub(RANGEE.n - 1)).lessThan(0.5).select(1, 0), id = i.add(s.mul(20))
       const g = smoothstep(RANGEE.bout - 0.1, RANGEE.bout, z.abs()), v = vec3(mix(RANGEE.x, RANGEE.xb, g).mul(s), mix(RANGEE.y, RANGEE.yb, g), z).add(vec3(sin(U.temps.mul(11).add(id)).mul(0.03), sin(U.temps.mul(8.3).add(id.mul(3))).mul(0.05), 0)).sub(p), d2 = dot(v, v)
       // s'éteint avant que la voisine ne prenne sa place : aucun saut quand on avance
       const fen = smoothstep(RANGEE.pas, RANGEE.pas * 0.45, v.z.abs()), att = fen.mul(dedans).mul(vacille(id)).div(d2.add(0.9)).mul(U.torches).mul(mix(1, RANGEE.force, g))
       // largeur du feu vue du point éclairé : l'éclat sur le métal s'étale et perd sa pointe brûlée
       roughness.assign(poli.mul(poli).add(mix(0.17, 1.2, g).div(d2.add(0.05).sqrt().mul(1.35))).clamp(0, 1).sqrt())
       ;(builder as Noeud).lightsNode.setupDirectLight(builder, this, { lightDirection: cameraViewMatrix.transformDirection(v.normalize()), lightColor: vec3(COULEUR[0], COULEUR[1], COULEUR[2]).mul(att) })
-    }
-    roughness.assign(poli)
+    }); roughness.assign(poli) })
   }
 }
 ;(Torcheres as unknown as { registerNode(n: unknown): void }).registerNode(NoeudTorcheres)
