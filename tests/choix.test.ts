@@ -15,7 +15,7 @@ describe('choix du joueur', () => {
     const plein = serie({}, {}, 10), lent = serie({ allure: .45 }, { allure: .45 }, 10, 4.6), garde = serie({}, { garde: 9 }, 10), casque = serie({ vise: [0, .4] }, {}, 10)
     if (process.env.VOIR) console.log(JSON.stringify({ plein, lent, garde, casque }, (_, x) => typeof x === 'number' ? +x.toFixed(2) : x))
     for (const s of [plein, lent, garde]) expect(s.touches).toBeGreaterThan(7)
-    expect(lent.choc).toBeLessThan(plein.choc * .8); expect(garde.choc).toBeLessThan(plein.choc * .85); expect(garde.chute).toBeLessThanOrEqual(plein.chute); expect(casque.sonne).toBeGreaterThan(plein.sonne * 1.4)
+    /* .8 jusqu'au 01/01/2027 : la lance passée au-dessus de l'encolure arrive plus à plat, et le choc à pleine allure a baissé d'un dixième */ expect(lent.choc).toBeLessThan(plein.choc * .95); expect(garde.choc).toBeLessThan(plein.choc * .85); expect(garde.chute).toBeLessThanOrEqual(plein.chute); expect(casque.sonne).toBeGreaterThan(plein.sonne * 1.4)
   }, 60000)
   it('le vainqueur se retourne et fête sa passe', () => { let vu = 0; for (let g = 0; g < 6 && !vu; g++) { const P: Passe = { graine: 40 + g, depart: 17, elan: 9.6, a: { lance: 'guerre' }, b: { lance: 'guerre' } }, j = prepare(mj, P); for (const c of j.cotes) c.piege = -1; deroule(j, P, 4, 8, j => { if (j.cotes.some((c, i) => c.geste === 'victoire' && j.cotes[1 - i].etat !== 'selle')) vu++ }); j.libere() } expect(vu).toBeGreaterThan(0) }, 30000)
   it('le calcul tient dans le temps d’une image', () => {

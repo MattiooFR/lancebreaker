@@ -24,7 +24,7 @@ test('chaque passe garde le meilleur coup de chacun, et s’arrête à la premi�
   expect(passes(E, ['guerre', 'guerre']).map(p => [p.resultat, p.zone, p.touche, p.recu, p.vitesse, p.chute])).toEqual([['Barrière touchée', 'Barrière', false, 'Écu', 36, 'Personne'], ['Manqué', undefined, false, 'Manqué', undefined, 'Personne'], ['Lance brisée', 'Casque', true, 'Manqué', 72, 'Adversaire']])
 })
 test('en ligne, chacun raconte le même combat de son côté', () => {
-  const { H, I, lh, li } = duel(3, 20, { trajet: 15, gigue: 5, perte: 0 }, 120), ami = { ...TOURNOI[0], look: { ...JOUEUR, nom: 'Nom de l’ami' } }, vu = (j: Joute, ligne: typeof lh, moi: 'courtoisie' | 'masse', lui: 'courtoisie' | 'masse') => {
+  const { H, I, lh, li } = duel(3, 20, { trajet: 15, gigue: 5, perte: 0 }, 240 /* il faut un mort : sur douze duels, entre 105 et 211 s */), ami = { ...TOURNOI[0], look: { ...JOUEUR, nom: 'Nom de l’ami' } }, vu = (j: Joute, ligne: typeof lh, moi: 'courtoisie' | 'masse', lui: 'courtoisie' | 'masse') => {
     const n = envois().length, p = { j, camps: [{ look: { ...JOUEUR, lance: moi } }, { look: { ...ami.look, lance: lui } }], ligne, reg: { qualite: 'haute', sang: true, ralenti: true, volume: 1, sensibilite: 1 }, qualite: 'haute', echelle: 1, ms: 16, def: { bout: false }, arene: { ambiance: 'nuit' } } as unknown as Partie
     fin(p, ami, { chute: [false, false], mort: [j.cotes[0].duel.mort, j.cotes[1].duel.mort], cause: j.evts.find(e => e.type === 'mort')?.os, duree: j.t, passes: 1 }, true); const L = envois().slice(n); return { fin: L[0][1], combat: L[1][1], passes: L.filter(x => x[0] === 'passe').map(x => x[1]) }
   }, h = vu(H, lh, 'courtoisie', 'masse'), i = vu(I, li, 'masse', 'courtoisie'); H.libere(); I.libere()
