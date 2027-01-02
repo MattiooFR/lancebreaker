@@ -19,6 +19,8 @@ export const ASSISE = .205, QUARTIER = .020
 /** jambe droite, depuis le creux du dos : hanche, genou, cheville (x vers l'extérieur) */
 export interface Jambe { hanche: V3; genou: V3; cheville: V3 }
 const faites = new Map<string, Jambe>()
+/** de combien le bassin peut monter, pieds aux étriers, avant que la jambe soit tendue */
+export const detente = ({ hanche: h, cheville: c }: Jambe) => Math.max(0, Math.sqrt(Math.max(0, (.985 * (LONG[IO.cuisseD] + LONG[IO.tibiaD])) ** 2 - (h[0] - c[0]) ** 2 - (h[2] - c[2]) ** 2)) - h[1] + c[1])
 /** cherche la jambe la plus naturelle qui ne rentre nulle part : cuisse posée sur le quartier, genou contre la bête, tibia le long du flanc */
 export function jambe(e: Espece, s: number): Jambe {
   const cle = e + s.toFixed(3), v = faites.get(cle); if (v) return v; const hanche: V3 = add(sub(TETE[IO.cuisseD], TETE[IO.bassin]), [0, ASSISE, 0]), l1 = LONG[IO.cuisseD], l2 = LONG[IO.tibiaD]

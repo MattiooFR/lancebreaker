@@ -3,7 +3,7 @@
 import { add, axe, clamp, conj, cross, dot, ID, irot, len, lerp, mad, mix3, mul, norm, qexp, qmul, regard, rot, rx, ry, rz, slerp, smooth, sub, vers, type Q, type V3 } from './math'
 import { borne, DIR, IO, membre, OS, PLI, TETE } from './pose'
 import { MONTURES } from './allure'
-import { bruit, type Cote, type Joute } from './joute'
+import { bruit, ROULIS, type Cote, type Joute } from './joute'
 import { combat, croise } from './duel'
 import { LICE } from './modele'
 import { descente } from './descente'
@@ -31,13 +31,13 @@ export const dosDroit = (c: Cote, rel: Q) => { c.cible[1] = slerp(ID, rel, .5); 
 export function enSelle(j: Joute, c: Cote) {
   const F = c.face, k = c.cmd, C = c.cible, t = j.t, g = c.graine, a = j.cotes[1 - c.i], qb = j.O(c.corps[0]), qt = j.O(c.corps[2]), bal = c.bal, court = c.arme.avant < 1.5, dan = c.danger, vic = c.geste === 'victoire' ? c.tG : -1, w = smooth(1, 7, c.vit)
   // buste : penché vers l'avant quand la lance se couche, retenu au moment du choc ; il respire et suit la monture avec un léger retard
-  const souffle = Math.sin(c.haleine) * (.010 + .016 * c.essouffle), pen = -.05 - .12 * c.abaisse - .05 * w + .10 * c.leve + bal.tangage * -.35 + c.secousse + souffle - c.bal.cabre * .55 + .16 * c.epuise, rl = -k.penche * .36 - (court ? -.30 * c.abaisse : 0) - clamp(c.theta, -.9, .9) * -.35, vire = vic > .7 ? smooth(.7, 1.5, vic) * smooth(6, 4.6, vic) : 0
+  const souffle = Math.sin(c.haleine) * (.010 + .016 * c.essouffle), pen = -.05 - .12 * c.abaisse - .05 * w + .10 * c.leve + bal.tangage * -.35 + c.secousse + souffle - c.bal.cabre * .55 + .16 * c.epuise, rl = -k.penche * .36 - (court ? -.30 : -ROULIS) * c.abaisse - clamp(c.theta, -.9, .9) * -.35, vire = vic > .7 ? smooth(.7, 1.5, vic) * smooth(6, 4.6, vic) : 0
   const lac = (court ? .55 : .16) * c.abaisse - .05 + vire * .62, Q0 = qmul(F, qmul(ry(lac), qmul(rz(rl + bruit(t * 1.3, g) * .012), rx(pen + bruit(t, g + 3) * .012)))), rel = borne(qmul(conj(qb), Q0), 1); dosDroit(c, rel)
   // regard : l'adversaire, puis le point où il est tombé
   const tp = j.P(c.corps[4]), ta = add(j.P(a.corps[a.etat === 'selle' ? 4 : 0]), [0, .1, 0]), va = sub(ta, tp), d = len(va), devant = dot(va, rot(F, [0, 0, -1])), ordre = rot(F, rot(qmul(ry(k.regard[0]), rx(k.regard[1])), [0, 0, -1])), droit = rot(F, [0, -.06, -1]); let dir = ordre
   if (devant > .5) dir = norm(mix3(ordre, mul(va, 1 / d), .6)); else if (vire > 0 || c.dernier > 0 && a.etat !== 'selle' && dan < .5) dir = norm(mix3(droit, mul(va, 1 / d), Math.max(vire, .25))); const sec = c.sonne > .3 ? .5 * c.sonne : 0; dir = norm(add(dir, [bruit(t * .6, g + 21) * .035 + sec * bruit(t * 1.1, g), bruit(t * .8, g + 33) * .03 - sec * .5 - .25 * c.epuise + c.leve * -.10, 0])); tete(c, Q0, dir)
   // main droite : lance dressée sur la cuisse, couchée sous l'aisselle, ou levée au ciel
-  const ab = c.abaisse, haut: V3 = [c.port, 1.10, -.30], bas: V3 = court ? [-.20, 1.42, -.40] : [.262, 1.262, -.265], mi = Math.sin(Math.PI * ab), cible: V3 = add(mix3(haut, bas, smooth(0, 1, ab)), [.05 * mi, .08 * mi, -.06 * mi]), leve = vic > 1.2 ? smooth(1.2, 1.7, vic) * smooth(5.4, 4.4, vic) : 0, ciel: V3 = [.33, 1.84 + .07 * Math.sin(vic * 9) * smooth(1.6, 2, vic), -.12]
+  const ab = c.abaisse, haut: V3 = [c.port, 1.10, -.30], bas: V3 = court ? [-.20, 1.42, -.40] : c.appui, mi = Math.sin(Math.PI * ab), cible: V3 = add(mix3(haut, bas, smooth(0, 1, ab)), [.05 * mi, .08 * mi, -.06 * mi]), leve = vic > 1.2 ? smooth(1.2, 1.7, vic) * smooth(5.4, 4.4, vic) : 0, ciel: V3 = [.33, 1.84 + .07 * Math.sin(vic * 9) * smooth(1.6, 2, vic), -.12]
   c.chemin = cible; if (c.tient) { const cb = mix3(cible, ciel, leve), pole = norm(mix3(mix3([.55, -.35, .8], [1, -.28, .42], ab), [.8, -.3, .3], leve)); bras(c, 'D', cb, pole, irot(Q0, c.dirLance), .085) } else if (!c.prises[0]) { const repos: V3 = [.27, 1.03 + .02 * Math.sin(c.haleine), -.27]; bras(c, 'D', mix3(repos, ciel, leve), [.7, -.4, .7], [-.2, .2, -1], .06) }
   if (!c.prises[1]) { const gl: V3 = [lerp(-.10, -.15, c.leve), lerp(1.10, 1.24, c.leve) + bal.hoche * .06, -.36]; bras(c, 'G', add(gl, [0, bruit(t * 1.1, g + 9) * .006, 0]), [-1, -.55, .35], [.25, .25, -1], .08) }
   c.poids.fill(1); for (const n of ['brasD', 'avantD', 'mainD']) c.poids[L(n)] = 1.25
