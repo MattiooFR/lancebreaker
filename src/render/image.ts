@@ -86,6 +86,6 @@ export class Image {
   }
   /** la prochaine image ne se mélange pas aux précédentes */
   oublie() { this.lisse.oublie() }
-  /** rend à la carte graphique les grandes images propres à cette finition, pas celles de la scène, partagées. Les programmes restent, et three refait les images seul au prochain dessin, comme quand la fenêtre change de taille. */
-  range() { for (const e of this.etapes) if (e !== this.passe) for (const c of cibles(e)) c.dispose(); this.oublie() }
+  /** rend à la carte graphique les grandes images propres à cette finition, pas celles que l'autre vue partage. Les programmes restent, et three refait les images seul au prochain dessin, comme quand la fenêtre change de taille. */
+  range() { for (const e of this.etapes) if (e.vues < 2) for (const c of cibles(e)) c.dispose(); this.oublie() }
 }
