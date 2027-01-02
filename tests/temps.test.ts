@@ -4,9 +4,11 @@ import { DataTexture, FloatType, PerspectiveCamera, RGBAFormat, Scene, Texture, 
 import { pass } from 'three/tsl'
 
 const lus: string[] = [], lentes = new Map<string, Promise<void>>(); let sansCompteur = false
-vi.mock('three/addons/loaders/EXRLoader.js', () => ({ EXRLoader: class { setDataType() { } async loadAsync(u: string) { const n = u.replace(/^.*env-|\.exr$/g, ''); await lentes.get(n); lus.push(n); const x = new DataTexture(new Float32Array(32), 4, 2, RGBAFormat, FloatType); x.name = n; (x.image as any).temps = n; if (sansCompteur) Object.defineProperty(x, 'pmremVersion', { get: () => undefined, set() { } }); return x } } }))
+vi.mock('three/addons/loaders/EXRLoader.js', () => ({ EXRLoader: class { setDataType() { } async loadAsync(u: string) { return this.createDataTexture(await (await fetch(u)).arrayBuffer()) } createDataTexture(b: ArrayBuffer) { const n = new TextDecoder().decode(b), x = new DataTexture(new Float32Array(32), 4, 2, RGBAFormat, FloatType); x.name = n; (x.image as any).temps = n; if (sansCompteur) Object.defineProperty(x, 'pmremVersion', { get: () => undefined, set() { } }); return x } } }))
 vi.mock('../src/render/arene/ciel', () => ({ litCiel: async () => new Texture() }))
 vi.stubGlobal('location', { search: '' })
+// chaque éclairage arrive par le réseau, quel que soit le chargeur : son contenu est son nom
+vi.stubGlobal('fetch', async (u: string) => { const n = u.replace(/^.*env-|\.exr$/g, ''); await lentes.get(n); lus.push(n); return new Response(n) })
 const { Atmosphere } = await import('../src/render/arene/atmosphere'), { Reflets } = await import('../src/render/acier-reflets'), { Partie } = await import('../src/jeu/partie'), { sait } = await import('../src/render/image')
 const ENV = { aube: .8, plomb: .7, pluie: .6, neige: .9, nuit: .9 } as const, TOURS = ['aube', 'neige', 'nuit', 'neige', 'pluie', 'plomb', 'nuit', 'aube', 'aube'] as const
 
