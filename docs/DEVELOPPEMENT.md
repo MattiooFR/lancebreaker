@@ -129,6 +129,10 @@ Finition (`src/render/image.ts`) : le dedans du casque n'est calculé que là o�
 
 Les sons ne sont pas dans le dépôt : leur licence interdit de les diffuser en fichiers séparés. Sans eux, le jeu est muet, sans erreur. Chacun fait les siens et les branche avec `node scripts/mes-sons.mjs` : tout est dans `docs/SONS.md`.
 
+## Fichiers du jeu
+
+Tout fichier se demande par `prends(url)` de `src/fichiers.ts`, jamais par `fetch` ni par les chargeurs de three : `tests/fichiers.test.ts` le contrôle. La réponse arrive entière et bonne. Ligne coupée, ligne muette ou serveur débordé : `prends` attend et reprend seul, un fichier à la fois essaie, de plus en plus espacé (0,5 s à 5 s), et le premier octet reçu relance tous les autres. Après 3 s sans rien recevoir, le joueur est prévenu en bas de l'écran de chargement ; après 22 s, les demandes en cours sont abandonnées et refaites. Un fichier qui n'existe pas échoue en moins d'une seconde (`Absent`). Le programme et son style, que le navigateur charge lui-même, ont leur reprise dans `index.html`.
+
 ## Règles d'affichage
 
 - three r188, `WebGPURenderer` et TSL : passer par `T` de `src/render/matieres.ts`. Mètres, Y en haut, avant = −Z, droite = +X. Quaternions physiques [w,x,y,z].

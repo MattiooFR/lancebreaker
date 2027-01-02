@@ -2,6 +2,7 @@
 import { type Object3D, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3, WebGPURenderer } from 'three/webgpu'
 import loadMujoco from '@mujoco/mujoco'
 import wasm from '@mujoco/mujoco/mujoco.wasm?url'
+import { prends } from '../fichiers'
 import { Joute, type Cote, type Evt } from '../sim/joute'
 import { MONTURES } from '../sim/allure'
 import { IO } from '../sim/pose'
@@ -59,7 +60,7 @@ export class Partie {
   private vierge(): Bilan { return { chute: [false, false], mort: [false, false] } }
   async init(div: HTMLElement, a: Look, b: Look, amb: NomAmbiance, dit: (s: string, p?: number) => void) {
     const r = this.r = new WebGPURenderer({ antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.xr.enabled = 'xr' in navigator && 'XRGPUBinding' in globalThis /* avant l'ouverture de la carte graphique, sinon le casque la refuse */; div.append(r.domElement); this.taille(); addEventListener('resize', () => this.taille()); await r.init(); brancheEtoffes(r); dit('On dresse les tribunes', .15)
-    const [arene, mj, son] = await Promise.all([creerArene(r, this.scene, amb, this.qualite), loadMujoco({ locateFile: () => wasm } as any), creerSon()]); this.arene = arene; arene.passage(true); this.mj = mj; this.son = son; dit('On selle les montures', .55); this.fx = new Effets((x, z) => arene.hauteur(x, z)); this.sg = new Sang((x, z) => arene.hauteur(x, z)); this.sg.pret = true; this.scene.add(this.fx.groupe, this.sg.groupe); this.son.volume.general = this.reg.volume; this.son.tribunes([11, 3, 0], [-13, 3, 0])
+    const [arene, mj, son] = await Promise.all([creerArene(r, this.scene, amb, this.qualite), /* déjà là quand la physique le redemande */ prends(wasm).then(() => loadMujoco({ locateFile: () => wasm } as any)), creerSon()]); this.arene = arene; arene.passage(true); this.mj = mj; this.son = son; dit('On selle les montures', .55); this.fx = new Effets((x, z) => arene.hauteur(x, z)); this.sg = new Sang((x, z) => arene.hauteur(x, z)); this.sg.pret = true; this.scene.add(this.fx.groupe, this.sg.groupe); this.son.volume.general = this.reg.volume; this.son.tribunes([11, 3, 0], [-13, 3, 0])
     if (Programmes.possible(r)) await this.prepare(a, b, dit); else { await this.equipe(a, b); dit('On lace les heaumes', .85); this.images() }
     this.dessine(.016); await new Promise(z => setTimeout(z, 30)); dit('', 1); r.setAnimationLoop(() => this.image())
   }

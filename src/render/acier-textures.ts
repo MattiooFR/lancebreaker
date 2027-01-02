@@ -1,7 +1,7 @@
 // Petites matières répétables fabriquées au chargement (rien à télécharger). Le calcul (0,8 s) se fait dans des tâches de fond, lancées dès la lecture de ce fichier : la page n'est jamais figée.
 // Convention : R et V = pente de la surface (0,5 = plat, ±PENTE), B et A = selon la matière. Une texture répétable par matière, avec ses versions réduites pour le lointain.
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three/webgpu'
-import { PENTE, type Brute, type Recette } from './acier-calcul'
+import { fabrique, PENTE, type Brute, type Recette } from './acier-calcul'
 export { PENTE }
 type Travail = { nom: Recette; args: number[]; ok: (b: Brute) => void; ko: (e: unknown) => void }
 const file: Travail[] = [], libres: Worker[] = [], MAX = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2)); let ouvriers = 0
@@ -9,10 +9,10 @@ const file: Travail[] = [], libres: Worker[] = [], MAX = Math.max(1, Math.min(3,
 export const calcule = (nom: Recette, ...args: number[]) => new Promise<Brute>((ok, ko) => { file.push({ nom, args, ok, ko }); sert() })
 function sert() {
   while (file.length && (libres.length || ouvriers < MAX)) {
-    const t = file.shift()!, ici = () => import('./acier-calcul').then(m => t.ok(m.fabrique(t.nom, t.args))).catch(t.ko); let w = libres.pop()
-    if (!w) try { w = new Worker(new URL('./acier-calcul.worker.ts', import.meta.url), { type: 'module' }); ouvriers++ } catch { void ici(); continue }
+    const t = file.shift()!, ici = () => { try { t.ok(fabrique(t.nom, t.args)) } catch (e) { t.ko(e) } }; let w = libres.pop()
+    if (!w) try { w = new Worker(new URL('./acier-calcul.worker.ts', import.meta.url), { type: 'module' }); ouvriers++ } catch { ici(); continue }
     const o = w; o.onmessage = (e: MessageEvent<Brute>) => { t.ok(e.data); if (!file.length && ouvriers > 1) { o.terminate(); ouvriers-- } else libres.push(o); sert() }
-    o.onerror = () => { o.terminate(); ouvriers--; void ici(); sert() } // tâche de fond refusée : on calcule sur place
+    o.onerror = () => { o.terminate(); ouvriers--; ici(); sert() } // tâche de fond refusée : on calcule sur place
     o.postMessage({ nom: t.nom, args: t.args })
   }
 }

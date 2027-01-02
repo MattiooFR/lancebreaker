@@ -1,5 +1,6 @@
 /** Décor de la joute : assemble ciel, sol, charpente, toiles, public, lointain et particules. Voir l'interface Arene. */
 import { Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardNodeMaterial, Vector3, type Camera, type DataTexture, type Scene, type WebGPURenderer } from 'three/webgpu'
+import { prends } from '../../fichiers'
 import { chemin, mono, paquet, t } from './outils'
 import { AMBIANCES, U, type DonneesCiel, type NomAmbiance, type Qualite } from './etat'
 import { Atmosphere } from './atmosphere'
@@ -65,7 +66,7 @@ export async function creerArene(renderer: WebGPURenderer, scene: Scene, ambianc
   const plan: Plan = batir(charpente, tisserand)
   const fil = paquet('toile-n.webp', 'toile-h.webp', { aniso: 4 })
   const [ciels, sol, foule, lointain, boisC, boisN, herald, toileN, tapis, chaume] = await Promise.all([
-    fetch(chemin('ciels.json')).then((r) => r.json()) as Promise<Record<NomAmbiance, DonneesCiel>>,
+    prends(chemin('ciels.json')).then((r) => r.json()) as Promise<Record<NomAmbiance, DonneesCiel>>,
     Sol.cree(qualite), Foule.cree(plan.places, qualite, fil), Lointain.cree(),
     paquet('bois-c.webp', 'bois-h.webp', { srgb: true, aniso: 8 }), paquet('bois-n.avif', null, { aniso: 4 }),
     mono('heraldique.webp', { repete: false, aniso: 8 }), fil, paquet('tapisserie.webp', null, { srgb: true, repete: false, aniso: 8 }), paquet('chaume-c.webp', 'chaume-h.webp', { srgb: true, aniso: 4 }),

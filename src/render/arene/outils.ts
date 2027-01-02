@@ -4,6 +4,7 @@ import {
   RedFormat, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, UnsignedByteType,
 } from 'three/webgpu'
 import * as TSL from 'three/tsl'
+import { prends } from '../../fichiers'
 import { lis } from './equipe'
 import type { Plan8 } from './assemble'
 
@@ -26,10 +27,7 @@ export function hasard(graine: number): () => number {
 }
 
 /** Le téléchargement part d'ici (le navigateur le compte et le garde en cache) ; le décodage et l'assemblage se font dans un fil de travail. */
-export async function fichier(f: string): Promise<Blob> {
-  const r = await fetch(chemin(f)); if (!r.ok) throw new Error(`Décor : ${f} introuvable (${r.status})`)
-  return r.blob()
-}
+export const fichier = async (f: string): Promise<Blob> => (await prends(chemin(f))).blob()
 
 const suivies = new Set<WeakRef<Texture>>()
 /** Une fois l'image sur la carte graphique, ses pixels ne servent plus à rien dans la mémoire de l'ordinateur : on les lâche. */

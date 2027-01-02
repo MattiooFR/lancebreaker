@@ -10,6 +10,8 @@ export const EN: Record<string, string> = {
   'Ce jeu se joue sur ordinateur, à la souris ou à la manette.': 'This game needs a computer, with a mouse or a gamepad.',
   'Il faut un navigateur récent avec WebGPU : Chrome, Edge ou Safari 26.': 'You need a recent browser with WebGPU: Chrome, Edge or Safari 26.',
   'Le chargement a échoué. Rechargez la page.': 'Loading failed. Please reload the page.',
+  'Il manque un fichier au jeu. Rechargez la page.': 'A game file is missing. Please reload the page.',
+  'Connexion difficile. Le chargement reprendra tout seul.': 'Connection trouble. Loading will resume by itself.',
   // Accueil et réglages
   'Au hasard': 'Random',
   'Choisir l’adversaire': 'Choose your rival',
