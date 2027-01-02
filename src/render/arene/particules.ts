@@ -19,6 +19,7 @@ export class Particules {
   private readonly ecrit: ((masque: Noeud, fond: Noeud) => void)[] = []
   private readonly mats: MeshBasicNodeMaterial[] = []
   private readonly jeux: { m: Mesh; quand: NomAmbiance[] }[] = []
+  private dessin: { profondeur: Noeud; p: Noeud } | null = null
 
   constructor(q0: Qualite, torches: Torche[], bruit: DataTexture, gouttieres: { x: number; y: number; z: number }[]) {
     this.groupe.name = 'particules'
@@ -137,14 +138,17 @@ export class Particules {
   /**
    * Pose pluie, neige, poussière et braises sur une image déjà lissée par l'antialiasing temporel, qui sinon les efface.
    * `image` : couleur après TRAA ; `profondeur` : texture de profondeur de la passe principale.
+   * La vue du casque et la vue de cinéma partagent cette profondeur : elles partagent aussi ce dessin. Un groupe n'a qu'une scène, et un dessin par vue laissait la première vide : ni pluie ni neige dans le casque (01/01/2027).
    */
   compose(image: Noeud, profondeur: Noeud, camera: Camera, etape: (n: Noeud) => Noeud = n => n): Noeud {
-    const scene = new Scene(); scene.add(this.groupe)
-    const fond = perspectiveDepthToViewZ(profondeur.sample(screenUV).r, cameraNear, cameraFar), masque = smoothstep(0, 0.12, positionView.z.sub(fond))
-    for (const e of this.ecrit) e(masque, fond)
-    for (const m of this.mats) m.mrtNode = null
-    const p = etape(pass(scene, camera, { depthBuffer: false })); p.name = 'particules'
-    const c = p.getTextureNode(); void uniform
+    if (this.dessin?.profondeur !== profondeur) {
+      const scene = new Scene(); scene.add(this.groupe)
+      const fond = perspectiveDepthToViewZ(profondeur.sample(screenUV).r, cameraNear, cameraFar), masque = smoothstep(0, 0.12, positionView.z.sub(fond))
+      for (const e of this.ecrit) e(masque, fond)
+      for (const m of this.mats) m.mrtNode = null
+      const p = pass(scene, camera, { depthBuffer: false }) as Noeud; p.name = 'particules'; this.dessin = { profondeur, p }
+    }
+    const c = etape(this.dessin!.p).getTextureNode(); void uniform
     return vec4(image.rgb.mul(c.a.oneMinus().clamp(0, 1)).add(c.rgb), 1)
   }
 
