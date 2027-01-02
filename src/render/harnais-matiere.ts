@@ -19,9 +19,11 @@ const teinture = (hex: string, k = 1): N => { const c = new Color(hex), l = c.r 
 const fixe = (r: number) => { const t = Math.min(1, Math.max(0, (r - .12) / .28)); return .35 + .65 * t * t * (3 - 2 * t) }
 const repere = (U: N, n: N) => { const a = dFdx(positionView), b = dFdy(positionView), ua = dFdx(U), ub = dFdy(U), pb = b.cross(n), pa = n.cross(a), t = pb.mul(ua.x).add(pa.mul(ub.x)), s = pb.mul(ua.y).add(pa.mul(ub.y)), k = T.inverseSqrt(max(max(dot(t, t), dot(s, s)), 1e-20)); return { u: t.mul(k).toVar(), v: s.mul(k).toVar() } }
 const pente = (c: N, k: N | number = 1) => { const xy = c.xy.sub(.5).mul(2); return xy.div(sqrt(max(float(1).sub(dot(xy, xy)), .1))).mul(k) }
+/** les images du cuir, de l'acier et de la laine : les mêmes pour tous */
+export const planches = () => Promise.all(['cuir-n', 'cuir-m', 'acier-n', 'acier-m', 'laine-n', 'gravure'].map(planche))
 export interface Matieres { cuir: MeshPhysicalNodeMaterial; metal: MeshPhysicalNodeMaterial; etoffe: MeshPhysicalNodeMaterial; boue: { value: number }; mouille: { value: number }; libere(): void }
 export async function matieres(l: Look): Promise<Matieres> {
-  const [cn, cm, an, am, la, gv, bl] = await Promise.all([planche('cuir-n'), planche('cuir-m'), planche('acier-n'), planche('acier-m'), planche('laine-n'), planche('gravure'), blason(l, 256, 256)])
+  const [[cn, cm, an, am, la, gv], bl] = await Promise.all([planches(), blason(l, 256, 256)])
   const tb = new CanvasTexture(bl); tb.colorSpace = SRGBColorSpace; tb.anisotropy = 8; const boue = uniform(.3), mouille = uniform(0)
   const info = attribute('info', 'vec4'), g = floor(info.x.add(.01)).toVar(), va = info.x.sub(g).toVar(), d = info.y, lo = info.z, w = info.w, est = (i: number) => step(abs(g.sub(i)), .4), un = (x: N) => float(1).sub(x), creux = smoothstep(.45, .04, w), N0 = () => normalViewGeometry.mul(faceDirection).toVar()
   const terre = (br: N, force: number) => smoothstep(.62, .84, br.mul(.42).add(boue.mul(.55)).add(creux.mul(.16)).add(force).sub(positionGeometry.y.sub(.75).mul(.42))).mul(smoothstep(.02, .25, boue)).toVar(), brun = (br: N) => mix(vec3(.052, .035, .022), vec3(.17, .122, .08), smoothstep(.3, .75, br))

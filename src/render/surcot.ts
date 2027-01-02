@@ -11,6 +11,7 @@ import { geometrie } from './modeles'
 import { coupeCotte, LANGUE_COTTE, type Cotte } from './tissu-cotte'
 import { filMetal, fils, matiereHousse, pente, planche, repere } from './tissu-matiere'
 import { brancheEtoffes, Etoffe } from './tissu-moteur'
+import { cede } from '../cede'
 const coupes = new Map<string, Cotte>(), CUISSES = (['cuisseD', 'cuisseG', 'tibiaD', 'tibiaG'] as const).map(n => { const i = IO[n]; return { i, r: n.startsWith('c') ? .118 : .092, d: [BOUT[i][0] - TETE[i][0], BOUT[i][1] - TETE[i][1], BOUT[i][2] - TETE[i][2]] as V3 } })
 /** troussequin : bouts des boudins, par rapport au bassin du cavalier en selle */
 const SELLE = [[-.145, .218, .200, .145, .218, .200], [.145, .215, .195, .275, .095, .115], [-.145, .215, .195, -.275, .095, .115]], A: V3 = [0, 0, 0], B: V3 = [0, 0, 0]
@@ -21,7 +22,7 @@ export class Surcot {
   /** cavalier : son squelette (sk) ; look : armure portée et armoiries */
   static async cree(cav: Cavalier, l: Look) {
     const s = new Surcot(), g = await geometrie(l.armure, Object.fromEntries(OS.map((n, i) => [n, TETE[i]]))), [f, galon] = await Promise.all([fils(l), planche('galon')]); let c = coupes.get(l.armure); if (!c) { c = coupeCotte(g, { pas: .034, finesse: 3 }); coupes.set(l.armure, c) }
-    s.etoffe = new Etoffe(c.patron); Object.assign(s.etoffe.reglage, { air: .25, gonfle: .02, amorti: 2.2, pli: .0005 }); s.m = matiereHousse(l, f, { cotte: true, langue: LANGUE_COTTE }); s.m.boue.value = .10; const e = new Mesh(s.etoffe.geometrie, s.m.mat); e.frustumCulled = false; e.castShadow = e.receiveShadow = true; e.matrixAutoUpdate = false; e.onBeforeRender = r => brancheEtoffes(r as never); s.groupe.add(e)
+    await cede(); s.etoffe = new Etoffe(c.patron); Object.assign(s.etoffe.reglage, { air: .25, gonfle: .02, amorti: 2.2, pli: .0005 }); s.m = matiereHousse(l, f, { cotte: true, langue: LANGUE_COTTE }); s.m.boue.value = .10; const e = new Mesh(s.etoffe.geometrie, s.m.mat); e.frustumCulled = false; e.castShadow = e.receiveShadow = true; e.matrixAutoUpdate = false; e.onBeforeRender = r => brancheEtoffes(r as never); s.groupe.add(e)
     s.M = cav.sk.os.map(() => new Matrix4()); s.ceinture = cav.sk.maille(sangle(c.ceinture), cuir(l, galon)); s.groupe.add(s.ceinture); return s
   }
   maj(j: Joute, c: Cote, dt: number, cav: Cavalier) {

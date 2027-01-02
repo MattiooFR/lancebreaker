@@ -28,6 +28,8 @@ export interface Arene {
   ambiance: NomAmbiance
   /** change le temps et l'heure ; se résout quand le ciel est chargé */
   changer(a: NomAmbiance): Promise<void>
+  /** garde le temps en place : celui qu'on avait demandé et qui n'est pas encore là ne se montrera pas */
+  reste(): void
   /** ce qui doit être fini, en plus, avant que le prochain temps demandé se montre */
   avant: Promise<unknown> | null
   /** montre ce que ce temps-là montre (flammes, sol enneigé), le temps de `f` : rien n'est dessiné entre-temps */
@@ -99,6 +101,7 @@ export async function creerArene(renderer: WebGPURenderer, scene: Scene, ambianc
       const pose = (x: NomAmbiance) => { const A = AMBIANCES[x]; flamme.visible = A.torches > 0; particules.regle(x); sol.montre(A.sol[2] > 0) }
       await sol.prepare(AMBIANCES[a].sol[2] > 0); pose(a); try { f() } finally { pose(arene.ambiance) }
     },
+    reste: () => atmosphere.reste(),
     async changer(a) {
       const A = AMBIANCES[a], c = ciels[a]
       if (!(await atmosphere.applique(a, A.env, Promise.all([sol.prepare(A.sol[2] > 0), arene.avant])))) return   // une autre ambiance a été demandée entre-temps

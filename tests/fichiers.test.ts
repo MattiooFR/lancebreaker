@@ -70,5 +70,15 @@ test('la page ne reprend que le programme du jeu : un script du portail bloqué 
   const code = /<script>([^]*?)<\/script>/.exec(readFileSync('index.html', 'utf8'))![1]; let rate = (_: unknown) => { }, choix = ''; const attentes: (() => void)[] = []
   new Function('document', 'addEventListener', 'setTimeout', 'fetch', 'location', code)({ querySelectorAll: (s: string) => { choix = s; return [] }, body: {} }, (_: string, f: typeof rate) => { rate = f }, (f: () => void) => attentes.push(f), () => Promise.resolve({ ok: true }), { reload() { } })
   rate({ target: { tagName: 'SCRIPT', type: '', src: '/accueil/presence.js' } }); expect(attentes).toHaveLength(0)
-  rate({ target: { tagName: 'SCRIPT', type: 'module', src: './code/index.js' } }); expect(attentes).toHaveLength(1); attentes[0](); expect(choix).toBe('script[type=module],link[rel=modulepreload]')
+  rate({ target: { tagName: 'SCRIPT', type: 'module', src: './code/index.js' } }); expect(attentes).toHaveLength(1); attentes[0](); expect(choix).toBe('script[type=module][src],link[rel=modulepreload]')
+})
+test('ligne muette pendant que le programme arrive : la page le dit, puis fait vérifier la connexion', () => {
+  const page = readFileSync('index.html', 'utf8'), code = [...page.matchAll(/<script>([^]*?)<\/script>/g)][1][1], mot = { hidden: true }, dus: [() => void, number][] = []; let la: typeof mot | null = mot, demandes = 0
+  new Function('document', 'setTimeout', 'fetch', code)({ getElementById: (i: string) => page.includes(`id="${i}"`) ? la : null }, (f: () => void, ms: number) => dus.push([f, ms]), () => { demandes++; return Promise.reject(new Error('coupée')) })
+  /* un script placé après un style attend ce style, muet lui aussi */ expect(page.indexOf(code)).toBeLessThan(page.indexOf('rel="stylesheet"'))
+  expect(dus.map(d => d[1])).toEqual([5000, 11000]); dus[0][0](); expect(mot.hidden).toBe(false); expect(demandes).toBe(0); dus[1][0](); expect(demandes).toBe(1)
+  la = null; /* le programme est là */ dus.forEach(d => d[0]()); expect(demandes).toBe(1)
+})
+test('ligne libre : quand le dernier fichier est là, même s’il a fallu le redemander', async () => {
+  const { prends, libre } = await neuf(); pannes.f1 = ['coupe']; const r = lance(prends, 3); let t = 0; void libre().then(() => { t = s() }); await passe(400); expect(r.length).toBe(2); expect(t).toBe(0); await passe(30000); expect(r.length).toBe(3); expect(t).toBeGreaterThan(r[2]); expect(t).toBeLessThan(r[2] + .3)
 })

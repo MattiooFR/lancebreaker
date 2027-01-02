@@ -9,6 +9,7 @@ import { robe, type Robe } from './pelage-robe'
 import { racines } from './pelage-fixes'
 import { Yeux } from './pelage-yeux'
 import { U } from './arene/etat'
+import { cede } from '../cede'
 /** nombre de couches selon la distance de la caméra (m) et la qualité ; au-delà de 6 m le duvet fait moins d'un point d'image */
 const PALIERS: Record<string, [number, number][]> = { ultra: [[1.5, 20], [2.5, 14], [4, 9], [6, 5], [9, 3]], cinema: [[1.5, 9], [2.5, 6], [4, 4], [6, 2]], haute: [[1.5, 7], [3, 4], [5, 2]], fluide: [[2, 3]], sans: [] }
 /** triangles visibles : sans la peau écrasée sous le cuir de la selle */
@@ -19,7 +20,7 @@ export class Pelage {
   groupe = new Group(); robe!: Robe; maille!: SkinnedMesh; coques!: SkinnedMesh; yeux!: Yeux; static qualite: 'ultra' | 'cinema' | 'haute' | 'fluide' | 'sans' = (new URLSearchParams(location.search).get('poil') ?? 'cinema') as 'cinema'
   static async cree(mo: Monture, l: Look, g: BufferGeometry) {
     const p = new Pelage(), r = p.robe = await robe(l.espece, l.espece === 'vache' || l.espece === 'taureau', l.motif); r.regle(l); r.coque.maskNode = H.masqueSelle(l).lessThan(.5); const gp = geometriePelage(g).clone(), ix = visibles(l, g); for (const k in gp.attributes) gp.setAttribute(k, geometriePelage(g).attributes[k]); gp.setIndex(ix); p.maille = mo.sk.maille(gp, r.mat); p.groupe.add(p.maille)
-    const gc = geometrieCoques(g); gc.setIndex(visibles(l, g, (await racines(l.espece)).duvet)); const c = p.coques = mo.sk.maille(gc, r.coque); c.castShadow = false; c.renderOrder = 1; p.groupe.add(c); const v = new Vector3(), i = mo.noms.indexOf('garrot'), t = mo.noms.indexOf('tete')
+    await cede(); const gc = geometrieCoques(g); gc.setIndex(visibles(l, g, (await racines(l.espece)).duvet)); const c = p.coques = mo.sk.maille(gc, r.coque); c.castShadow = false; c.renderOrder = 1; p.groupe.add(c); const v = new Vector3(), i = mo.noms.indexOf('garrot'), t = mo.noms.indexOf('tete')
     // la distance se mesure au plus proche de l'encolure, de la tête et du dos
     c.onBeforeRender = (_r, _s, cam) => { cam.getWorldPosition(v); let d = 99; for (const k of [i, t, 0]) if (mo.p[k]) d = Math.min(d, Math.hypot(v.x - mo.p[k][0], v.y - mo.p[k][1], v.z - mo.p[k][2])); d -= .35; const n = PALIERS[Pelage.qualite].find(q => d < q[0])?.[1] ?? 0; (gc as InstancedBufferGeometry).instanceCount = n; r.couches.value = Math.max(1, n) }; p.yeux = new Yeux(mo, l, await racines(l.espece)); p.groupe.add(p.yeux.groupe); void SkinnedMesh
     return p

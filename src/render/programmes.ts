@@ -5,8 +5,12 @@ import type { LOD, Object3D, WebGPURenderer } from 'three/webgpu'
 const PATIENCE = 20000
 /** Firefox fabrique les programmes un par un, là même où il affiche la page : tous demandés d'un coup, la jauge reste figée 23 à 35 s. Trois à la fois, elle avance et le total ne change pas (01/01/2027). */
 const ENSEMBLE = /Firefox\//.test(globalThis.navigator?.userAgent ?? '') ? 3 : Infinity
+/** le navigateur fabrique les programmes pendant que la page reste fluide : ce qui n'est pas pour tout de suite peut attendre le menu */
+export const ENSEMBLE_SANS_GEL = ENSEMBLE === Infinity
 /** un dessin à blanc est en cours, avec tout le décor montré */
 export let toutMontre = false
+/** Le temps de quelques images, un programme qui manque est demandé sans attendre : sa pièce apparaît quand il est prêt, au lieu de figer l'image. Pour ce qui entre hors champ ou dans le noir. */
+export function sansGel(r: WebGPURenderer) { const B = (r as any).backend, fait = B.createRenderPipeline; B.createRenderPipeline = (o: any, p: Promise<void>[] | null) => fait.call(B, o, p ?? []); setTimeout(() => { delete B.createRenderPipeline }, 1000) }
 export class Programmes {
   private L: Promise<void>[] = []; private prets = 0; /** dernière avancée */ private t = 0
   /** appelé à chaque programme prêt, avec la part faite de ce qui est demandé, de 0 à 1 */ suivi: (k: number) => void = () => { }

@@ -53,6 +53,9 @@ export class Atmosphere {
     return allege(x)
   }
 
+  /** le temps en place reste : celui qui se chargeait ne se montrera pas */
+  reste() { this.demande++ }
+
   /** Charge le ciel et l'éclairage d'une ambiance, puis les met en place d'un coup. Rend faux si une demande plus récente est passée devant. */
   async applique(nom: NomAmbiance, env: number, avec: Promise<unknown>): Promise<boolean> {
     const n = ++this.demande, [ciel, e] = await Promise.all([litCiel(nom, this.renderer), this.lit(`env-${nom}.exr`), avec])

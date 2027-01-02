@@ -1,8 +1,9 @@
 // Le jeu : chargement, boucle, caméra dans le casque, ralenti, rejeu, points.
-import { type Object3D, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3, WebGPURenderer } from 'three/webgpu'
+import { Frustum, Matrix4, type Object3D, PerspectiveCamera, Quaternion, Scene, Sphere, Vector2, Vector3, WebGPURenderer } from 'three/webgpu'
 import loadMujoco from '@mujoco/mujoco'
 import wasm from '@mujoco/mujoco/mujoco.wasm?url'
-import { prends } from '../fichiers'
+import { libre, lus, prends } from '../fichiers'
+import { cadence, cede } from '../cede'
 import { Joute, type Cote, type Evt } from '../sim/joute'
 import { MONTURES } from '../sim/allure'
 import { IO } from '../sim/pose'
@@ -17,7 +18,7 @@ import { FENTE, Image } from '../render/image'
 import { brancheEtoffes } from '../render/tissu-moteur'
 import { mouille } from '../render/acier'
 import { refaitReflets } from '../render/acier-reflets'
-import { Programmes } from '../render/programmes'
+import { ENSEMBLE_SANS_GEL, Programmes, sansGel } from '../render/programmes'
 import type { Look } from '../render/apparence'
 import { Definition } from './definition'
 import { Pelage } from '../render/pelage'
@@ -36,9 +37,18 @@ export type Phase = 'atelier' | 'attente' | 'course' | 'rejeu' | 'bilan'
 export interface Bilan { chute: [boolean, boolean]; mort: [boolean, boolean]; cause?: string; passes?: number; duree?: number }
 export interface Reglages { qualite: Qualite; /** choisie à la main : ne baisse plus toute seule */ choisie?: boolean; realiste: boolean; volume: number; sensibilite: number; ralenti: boolean; sang: boolean }
 interface Plan { a: number; b: number; k: number; cam: (t: number) => void }
+/** à la première visite, l'adversaire n'a d'abord que sa tenue (`look`) : `c` et `m` viennent après le menu */
 interface Camp { c: Cavalier; m: Monture; look: Look }
 const OS_NUM: Record<string, number> = IO, MOIGNON: Record<Morceau, string> = { tete: 'cou', brasD: 'brasD', brasG: 'brasG', jambeD: 'cuisseD', jambeG: 'cuisseG' }
 const vers = (dt: number, t: number) => 1 - Math.exp(-dt / t), POSE = 3
+/** tout ce que porte `s`, montré le temps de demander ses programmes ; rend de quoi tout remettre */
+function montre(s: Object3D) {
+  const avant: [Object3D, boolean, boolean][] = []; s.traverse((o: any) => {
+    avant.push([o, o.visible, o.frustumCulled]); o.frustumCulled = false; if (!o.isMesh) return
+    if (!o.geometry.isInstancedBufferGeometry /* pluie, neige, braises : selon le temps */) o.visible = true // trop loin d'ici, ou pas encore cassé
+    const i = o.geometry.attributes.skinIndex; if (i?.array instanceof Uint16Array && !i.data) i.array = new Uint32Array(i.array) // three le fera au premier dessin, et ne reconnaîtrait plus la pièce
+  }); return () => { for (const [o, v, f] of avant) { o.visible = v; o.frustumCulled = f } }
+}
 export class Partie {
   r!: WebGPURenderer; scene = new Scene(); cam = new PerspectiveCamera(66, 1, .045, 3000); arene!: Arene; son!: Son; mj!: Awaited<ReturnType<typeof loadMujoco>>; j!: Joute; camps: [Camp, Camp] = [] as any; im!: Image; imCine!: Image; fx!: Effets; sg!: Sang; phase: Phase = 'atelier'; mem!: Memoire; private rejeu: Rejeu | null = null
   touches = new Set<string>(); vise: [number, number] = [0, .05]; couche = false; garde = false; visiere = true; pilote: Pilote | null = null; reg: Reglages; t = 0; private k = 1; private kv = 1; parti = false; private tFin = 0; private tImpact = -1; private bloque = 0; bilan: Bilan = this.vierge(); private lu = 0; private lacet = .12; private tang = 0; private qv = new Quaternion(); private yv = 0; private sec = 0; private rv = { t: 0, plan: 0, plans: [] as Plan[], lu: 0 }
@@ -66,59 +76,74 @@ export class Partie {
   }
   /** les programmes du décor se fabriquent pendant qu'on habille les cavaliers, le reste ensuite ; rien ne doit se fabriquer plus tard, en plein jeu */
   private async prepare(a: Look, b: Look, dit: (s: string, p?: number) => void) {
-    const { r, arene } = this, P = new Programmes(r), gens = this.equipe(a, b), souffle = (ms: number) => new Promise(z => setTimeout(z, ms)) /* la jauge se redessine */; P.suivi = k => dit('', .55 + .15 * k); this.images(); await souffle(20)
+    const apres = ENSEMBLE_SANS_GEL; if (apres) this.camps[1] = { look: structuredClone(b) } as Camp /* la joute, les bannières et les couleurs sont déjà les siennes */; const { r, arene } = this, P = new Programmes(r), gens = this.equipe(a, apres ? null : b), souffle = (ms: number) => new Promise(z => setTimeout(z, ms)) /* la jauge se redessine */; P.suivi = k => dit('', .55 + .15 * k); let blanchi = () => { }; const blancs = new Promise<void>(ok => { blanchi = ok })
+    if (apres) { this.premier = Promise.race([libre(), gens]).then(() => this.vient(b, blancs)) /* dès que la ligne est libre, sans attendre que le joueur soit habillé */; this.son.patience = this.premier.catch(() => { }) } this.images(); await souffle(20)
     this.cam.position.set(0, 2, 8); this.cam.updateMatrixWorld(); arene.maj(.016, 0, this.cam, this.oc); P.blanc(() => this.imCine.rend(), this.scene)
-    await gens; dit('On lace les heaumes'); await souffle(20); /* chacun à sa place, pour que les tissus partent de là */ this.anime(this.j, .016); P.blanc(() => { for (const x of new Set([this.imCine, this.im])) x.rend() }, this.scene); P.suivi = k => dit('', .7 + .3 * k); await P.attend()
-    /* ce que le blanc a laissé vide : l'ombre lointaine, rarement redessinée, la photo de l'arène dans l'acier, la mémoire de l'anticrénelage */ arene.passage(true); refaitReflets(r); this.imCine.oublie(); if (this.im !== this.imCine) this.im.range() /* la vue du casque ne sert qu'à la première charge */
+    await gens; dit('On lace les heaumes'); await souffle(20); /* chacun à sa place, pour que les tissus partent de là */ this.anime(this.j, .016); P.blanc(() => { for (const x of new Set([this.imCine, this.im])) x.rend() }, this.scene); blanchi(); P.suivi = k => dit('', .7 + .3 * k); await P.attend()
+    /* ce que le blanc a laissé vide : l'ombre lointaine, rarement redessinée, la photo de l'arène dans l'acier, la mémoire de l'anticrénelage */ arene.passage(true); refaitReflets(r); this.imCine.oublie(); if (this.im !== this.imCine) this.im.range() /* la vue du casque ne sert qu'à la première charge */; cadence.vu = true
   }
-  images() { for (const i of new Set([this.im, this.imCine])) i?.libere(this.avenir); this.im = new Image(this.r, this.scene, this.cam, this.qualite, false, this.arene); this.imCine = this.qualite === 'fluide' ? this.im : new Image(this.r, this.scene, this.cam, this.qualite, true, this.arene, this.im); this.taille(); this.teinte() }
+  images() { for (const i of new Set([this.im, this.imCine])) i?.libere(this.avenir ?? this.presentation); this.im = new Image(this.r, this.scene, this.cam, this.qualite, false, this.arene); this.imCine = this.qualite === 'fluide' ? this.im : new Image(this.r, this.scene, this.cam, this.qualite, true, this.arene, this.im); this.taille(); this.teinte() }
   teinte() { this.im.regle(this.arene); this.imCine.regle(this.arene) }
   taille() { this.aPoser = POSE; const q = this.qualite, p = Math.min(devicePixelRatio, belle(q) ? 2 : q === 'haute' ? 1.35 : .9), e = this.echelle * Math.min(1, Math.sqrt((q === 'ultra' ? 8.4e6 : 3.5e6) / (innerWidth * innerHeight * p * p))); this.im?.definition(e); this.imCine?.definition(e) /* l'image garde la taille de l'écran ; la scène est calculée sur 3,5 millions de points au plus (8,4 en ultra : toute la 4K), puis reconstituée */; Pelage.qualite = q; this.r.setPixelRatio(p); this.r.setSize(innerWidth, innerHeight); this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix() }
-  async temps(a: NomAmbiance) { await this.arene.changer(a); this.aPoser = POSE; this.def.calme(); mouille.value = ({ pluie: 1, neige: .35, plomb: .25 } as Record<string, number>)[a] ?? 0; this.son.ambiance(a); this.teinte() }
+  async temps(a: NomAmbiance) { await this.arene.changer(a); if (this.arene.ambiance !== a) return /* un autre temps a été préféré : ni sa pluie ni ses bruits */; this.aPoser = POSE; this.def.calme(); mouille.value = ({ pluie: 1, neige: .35, plomb: .25 } as Record<string, number>)[a] ?? 0; this.son.ambiance(a); this.teinte() }
   /** rend la mémoire graphique des anciens personnages, sauf ce qui sert encore à l'écran (modèles partagés) */
   private vide(vieux: Object3D[]) {
     const garde = new Set<unknown>(), pieces = (o: any) => [o.geometry, o.skeleton, ...(Array.isArray(o.material) ? o.material : [o.material]), o.customDepthMaterial].filter(x => x?.dispose)
-    this.scene.traverse(o => pieces(o).forEach(x => garde.add(x))); for (const g of vieux) g.traverse(o => { for (const x of pieces(o)) if (!garde.has(x)) { garde.add(x); x.dispose() } (o as any).dispatchEvent({ type: 'dispose' }) /* forme et matière partagées : sans ce signal, three garde la pièce et, par son parent, toute l'ancienne tenue, 20 Mo à chaque changement */ })
+    for (const s of [this.scene, this.attendu?.c.groupe, this.attendu?.m.groupe]) s?.traverse(o => pieces(o).forEach(x => garde.add(x))); for (const g of vieux) g.traverse(o => { for (const x of pieces(o)) if (!garde.has(x)) { garde.add(x); x.dispose() } (o as any).dispatchEvent({ type: 'dispose' }) /* forme et matière partagées : sans ce signal, three garde la pièce et, par son parent, toute l'ancienne tenue, 20 Mo à chaque changement */ })
   }
   /** refait les personnages ; ne remplace les anciens qu'une fois les nouveaux prêts */
   async equipe(a: Look | null, b: Look | null) { const [A, B] = await Promise.all([a && this.habille(a), b && this.habille(b)]); await this.avenir; this.pose(A, B) }
-  private async habille(l: Look): Promise<Camp> { Caparacon.finesse = this.qualite === 'fluide' ? 1 : 2; const [c, m] = await Promise.all([Cavalier.cree(l), Monture.cree(l)]); m.regle(); c.outrance(true); return { c, m, look: structuredClone(l) } }
+  private async habille(l: Look): Promise<Camp> { Caparacon.finesse = this.qualite === 'fluide' ? 1 : 2; const [c, m] = await Promise.all([Cavalier.cree(l), Monture.cree(l)]); m.regle(); await cede(); c.outrance(true); return { c, m, look: structuredClone(l) } }
+  /** retire un cavalier et sa monture ; rend ce qu'il reste à vider */
+  private quitte(v: Camp) { v.m.capar?.libere(); v.c.surcot?.libere(); v.m.harnais?.libere(); const G = [v.c.groupe, v.m.groupe]; this.scene.remove(...G); return G }
   private pose(A: Camp | null, B: Camp | null) {
-    const vieux: Object3D[] = []
-    for (const [i, n] of [A, B].entries()) if (n) { const v = this.camps[i]; if (v) { v.m.capar?.libere(); v.c.surcot?.libere(); v.m.harnais?.libere() } if (v) for (const g of [v.c.groupe, v.m.groupe]) { this.scene.remove(g); vieux.push(g) } this.camps[i] = n; this.scene.add(n.c.groupe, n.m.groupe) }
+    const vieux: Object3D[] = []; if (B && this.attendu) { vieux.push(...this.quitte(this.attendu)); this.attendu = null }
+    for (const [i, n] of [A, B].entries()) if (n) { const v = this.camps[i]; if (v?.c) vieux.push(...this.quitte(v)); this.camps[i] = n; this.scene.add(n.c.groupe, n.m.groupe) }
     this.vide(vieux); this.def.calme()
     this.arene.couleurs([this.camps[0].look.c1, this.camps[0].look.c3], [this.camps[1].look.c1, this.camps[1].look.c3]); this.replace()
   }
   /** l'adversaire suivant et son temps, d'un coup. Leurs programmes graphiques se fabriquent d'abord ensemble, l'ancienne scène restant à l'écran ; demandés au premier dessin ils se feraient un par un, image figée, des dizaines de secondes la première fois */
   async recoit(a: NomAmbiance, l: Look | null) {
-    const n = l && this.habille(l), pret = Promise.resolve(n).then(c => this.avenir = this.patiente(s => this.apprete(a, c, s)).finally(() => { this.avenir = null }))
-    this.arene.avant = pret; const q = this.temps(a); this.arene.avant = null; await q; const c = await n; if (c) this.pose(null, c)
+    this.depuis = l && { ...lus, programmes: 0 }; const v = this.venue, n = l && this.habille(l), pret = Promise.resolve(n).then(c => v !== this.venue ? null : this.avenir = this.patiente(s => this.apprete(a, c, s)).finally(() => { this.avenir = null }))
+    this.arene.avant = pret; const q = this.temps(a); this.arene.avant = null; await q; const c = await n; if (c) { if (v === this.venue) this.pose(null, c); else this.vide(this.quitte(c)) }
   }
+  /** choisi de nouveau alors qu'il n'a pas quitté la lice : vrai, rien à charger, et celui qui se préparait n'entrera pas, ni son temps. Faux : il faut le faire venir. */
+  reste(a: NomAmbiance, l: Look) { if (!this.la || this.arene.ambiance !== a || JSON.stringify(this.camps[1].look) !== JSON.stringify(l)) return false; this.venue = {}; this.arene.reste(); return true }
+  /** change quand on renonce à celui qui se prépare */ private venue: object | null = null
+  /** l'adversaire du premier duel : tenu quand il peut combattre. Ses fichiers et ses programmes viennent pendant qu'on est déjà à l'atelier. */ premier: Promise<void> = Promise.resolve()
+  private async vient(l: Look, /** la scène où il entrera a été dessinée à blanc */ blancs: Promise<unknown>) { this.depuis = { ...lus, programmes: 0 }; const c = await this.habille(l); await blancs; await (this.presentation = this.patiente(s => this.presente(c, s))); this.presentation = null; if (this.camps[1].c) this.vide(this.quitte(c)) /* un autre est entré entre-temps */; else this.attendu = c }
+  private presentation: Promise<unknown> | null = null
+  /** les programmes et les images d'un cavalier pour la scène qui est à l'écran, avant qu'il y entre : le reste n'a pas changé, inutile de le reprendre */
+  private async presente(n: Camp, suivi: () => void) { if (this.vr.actif || !this.im.sait) return; for (const g of [n.c.groupe, n.m.groupe]) for (const i of new Set([this.imCine, this.im])) { const rend = montre(g); let P; try { P = i.prepare(g, suivi, this.scene) } finally { rend() } await P } }
+  /** prêt, mais pas encore sur la lice : il n'y entre que sa place hors champ, ou l'image au noir */ private attendu: Camp | null = null
+  /** l'adversaire peut se montrer et combattre */ get la() { return !!(this.camps[1].c ?? this.attendu) }
+  /** octets et programmes comptés quand l'adversaire a été demandé */ private depuis: typeof lus & { programmes: number } | null = null
+  /** où en est celui qu'on attend, de 0 à 1 : ses fichiers, puis ses programmes */
+  get arrivee() { const d = this.depuis; return d ? .85 * clamp((lus.recus - d.recus) / Math.max(1, lus.annonces - d.annonces), 0, 1) + .15 * (1 - Math.exp(-d.programmes / 15)) : 0 }
+  private entre() { const n = this.attendu; if (!n) return; this.attendu = null; this.camps[1] = n; this.scene.add(n.c.groupe, n.m.groupe); sansGel(this.r) /* ses ombres */; this.aPoser = POSE; this.arene.passage(true) /* l'ombre lointaine se redessine */; this.def.calme() }
+  /** sa place, et l'ombre longue du matin, sont hors de l'image */
+  private horsChamp() { const C = this.cam, p = this.j.P(this.j.cotes[1].tronc); return !new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse), C.coordinateSystem, C.reversedDepth).intersectsSphere(new Sphere(new Vector3(...p), 15)) }
   /** attend `f`, qui donne signe de vie à chaque programme prêt ; 20 s sans rien, ou un échec : tant pis, ce qui manque apparaîtra quand il viendra */
-  private async patiente(f: (suivi: () => void) => Promise<unknown>) { let t = performance.now(), fini = false; const P = f(() => { t = performance.now() }).catch(() => { }).finally(() => { fini = true }); while (!fini && performance.now() - t < 20000) await Promise.race([P, new Promise(z => setTimeout(z, 500))]) }
+  private async patiente(f: (suivi: () => void) => Promise<unknown>) { let t = performance.now(), fini = false; const P = f(() => { t = performance.now(); if (this.depuis) this.depuis.programmes++ }).catch(() => { }).finally(() => { fini = true }); while (!fini && performance.now() - t < 20000) await Promise.race([P, new Promise(z => setTimeout(z, 500))]) }
   private avenir: Promise<unknown> | null = null; private ebauche: Scene | null = null
   /** une ébauche de la scène à venir, jamais dessinée : three garde les programmes qu'elle demande et la vraie scène, qui demande les mêmes, les trouve faits */
   private async apprete(a: NomAmbiance, n: Camp | null, suivi: () => void) {
     if (this.vr.actif /* le casque a sa propre vue */ || !this.im.sait) return
-    const { r, scene, arene, camps: [, lui] } = this, S = new Scene(), avant: [Object3D, boolean, boolean][] = []; S.environment = scene.environment; S.fogNode = scene.fogNode; let P: Promise<unknown> | undefined
+    const { r, scene, arene, camps: [, lui] } = this, S = new Scene(); S.environment = scene.environment; S.fogNode = scene.fogNode; let P: Promise<unknown> | undefined
     await arene.essaie(a, () => {
-      S.children = n ? [...scene.children.filter(o => o !== lui.c.groupe && o !== lui.m.groupe), n.c.groupe, n.m.groupe] : [...scene.children]
-      S.traverse((o: any) => {
-        avant.push([o, o.visible, o.frustumCulled]); o.frustumCulled = false; if (!o.isMesh) return
-        if (!o.geometry.isInstancedBufferGeometry /* pluie, neige, braises : selon le temps */) o.visible = true // trop loin d'ici, ou pas encore cassé
-        const i = o.geometry.attributes.skinIndex; if (i?.array instanceof Uint16Array && !i.data) i.array = new Uint32Array(i.array) // three le fera au premier dessin, et ne reconnaîtrait plus la pièce
-      })
-      try { P = Promise.all([...[...new Set([this.imCine, this.im])].map(i => i.prepare(S, suivi)), (S.children = [arene.groupe], prepareReflets(r, S, suivi))]) } finally { for (const [o, v, f] of avant) { o.visible = v; o.frustumCulled = f } }
+      S.children = n ? [...scene.children.filter(o => o !== lui.c?.groupe && o !== lui.m?.groupe), n.c.groupe, n.m.groupe] : [...scene.children]
+      const rend = montre(S)
+      try { P = Promise.all([...[...new Set([this.imCine, this.im])].map(i => i.prepare(S, suivi)), (S.children = [arene.groupe], prepareReflets(r, S, suivi))]) } finally { rend() }
     })
     await P; S.children = []; if (this.ebauche) (r as any).lighting.getNode(this.ebauche).dispose(); this.ebauche = S // gardée jusqu'au changement suivant : elle retient ce que la vraie scène n'a pas encore demandé
   }
   /** remet tout le monde au bout de la lice */
   replace(graine = Math.floor(Math.random() * 1e6)) {
-    this.aPoser = POSE; const eq = (l: Look) => ({ espece: l.espece, taille: l.taille, lance: l.lance, poids: l.poids, solide: l.armure === 'mailles' ? .72 : l.armure === 'milanaise' ? 1.06 : 1 }), v = this.j; this.j = new Joute(this.mj, [eq(this.camps[0].look), eq(this.camps[1].look)], graine, this.distance, true); this.j.demembre = this.ligne ? this.ligne.regles.sang : this.reg.sang; this.sg.vide(); this.sg.graine(graine); this.pied.neuf(); this.lent.t = this.tLent = -9; this.fige = 0; this.bal.fill(0); this.vus = [-1, -1]; for (const c of this.camps) c.c.propre(); v?.libere(); this.mem = new Memoire(this.j); this.rejeu = null; this.lu = 0; this.fx.vide(); this.fx.graine(graine); this.parti = this.croise = false; this.tFin = 0; this.tImpact = -1; this.k = this.kv = 1; this.couche = this.garde = false; this.vise = [0, .05]; this.lacet = .10; this.tang = 0; this.yv = 0; this.sec = 0; this.salit = [0, 0]; for (let i = 0; i < 20; i++) this.j.avance(1 / 60)
+    this.aPoser = POSE; const eq = (l: Look) => ({ espece: l.espece, taille: l.taille, lance: l.lance, poids: l.poids, solide: l.armure === 'mailles' ? .72 : l.armure === 'milanaise' ? 1.06 : 1 }), v = this.j; this.j = new Joute(this.mj, [eq(this.camps[0].look), eq(this.camps[1].look)], graine, this.distance, true); this.j.demembre = this.ligne ? this.ligne.regles.sang : this.reg.sang; this.sg.vide(); this.sg.graine(graine); this.pied.neuf(); this.lent.t = this.tLent = -9; this.fige = 0; this.bal.fill(0); this.vus = [-1, -1]; for (const c of this.camps) c.c?.propre(); v?.libere(); this.mem = new Memoire(this.j); this.rejeu = null; this.lu = 0; this.fx.vide(); this.fx.graine(graine); this.parti = this.croise = false; this.tFin = 0; this.tImpact = -1; this.k = this.kv = 1; this.couche = this.garde = false; this.vise = [0, .05]; this.lacet = .10; this.tang = 0; this.yv = 0; this.sec = 0; this.salit = [0, 0]; for (let i = 0; i < 20; i++) this.j.avance(1 / 60)
   }
   va(p: Phase) { this.phase = p; if (p === 'atelier') this.calé = false; this.surPhase(p) }
   /** prépare une course ; `c` = caractère de l'adversaire, nul quand c'est un autre joueur */
-  course(c: Caractere | null, graine: number, intro = 0) { if (this.def.bout && !this.reg.choisie && this.qualite !== 'fluide') { this.cran++; this.def.neuf(); this.taille(); this.images() } else if (this.def.course()) this.taille(); this.plan = intro > 0 ? 'intro' : 'pov'; this.tPlan = 0; this.dIntro = intro; this.replace(graine); this.pilote = c && new Pilote(c, graine); this.pil2 = null; this.bilan = this.vierge(); this.bloque = 1.1; this.im.fermee.value = 0; this.im.noir.value = 1; this.imCine.noir.value = 1; this.va('attente') }
+  course(c: Caractere | null, graine: number, intro = 0) { if (this.def.bout && !this.reg.choisie && this.qualite !== 'fluide') { this.cran++; this.def.neuf(); this.taille(); this.images() } else if (this.def.course()) this.taille(); this.plan = intro > 0 ? 'intro' : 'pov'; this.tPlan = 0; this.dIntro = intro; this.entre(); this.replace(graine); this.pilote = c && new Pilote(c, graine); this.pil2 = null; this.bilan = this.vierge(); this.bloque = 1.1; this.im.fermee.value = 0; this.im.noir.value = 1; this.imCine.noir.value = 1; this.va('attente') }
   plan: 'pov' | 'intro' = 'pov'; private tPlan = 0; private dIntro = 0
   finIntro() { if (this.plan === 'intro') { this.plan = 'pov'; this.bloque = .5; this.im.noir.value = 1 } }
   depart() { if (this.phase !== 'attente') return; this.parti = true; this.va('course') }
@@ -191,11 +216,11 @@ export class Partie {
   private bassin: (V3 | null)[] = [null, null]
   private pieds(h: number, j: { os: Joute['os']; cotes: [Cote, Cote] }) { // sabots : son, mottes, poussière
     const am = this.arene.ambiance, sol = am === 'neige' ? 'neige' : am === 'pluie' || am === 'plomb' ? 'boue' : 'sable', mo = am === 'pluie' || am === 'neige' ? 1 : am === 'plomb' ? .7 : .15
-    j.cotes.forEach((c, i) => { const m = this.camps[i].m, p = c.pattes as any, ap = p.appui as Map<string, number> | Record<string, number> | number[]; if (c.vit > .4 && h > 0) { const lst: [string, number][] = ap instanceof Map ? [...ap] : Object.entries(ap); for (const [q, v] of lst) if (v === 2) { const nom = ['sabotD', 'sabotG', 'sabotAD', 'sabotAG'], n = isNaN(+q) ? 'sabot' + q : nom[+q], k = m.noms.indexOf(n); if (k < 0) continue; const x = m.p[k]; if (!x) continue; this.fx.sabot(x, c.vit, [-Math.sin(c.cap), -Math.cos(c.cap)], mo); this.son.sabot(x, clamp(c.vit / 9, .2, 1), sol, MONTURES[c.eq.espece].masse * c.eq.taille ** 3) } } const K = j as unknown as Joute, P = K.P(c.tronc); this.son.allure(i ? 'adversaire' : 'joueur', P, c.vit, c.eq.espece, clamp(c.vit / 10, 0, 1)); const B = K.P(c.corps[0]), av = this.bassin[i], g = av && h > 0 ? Math.hypot(B[0] - av[0], B[2] - av[2]) / h : 0; this.bassin[i] = [B[0], B[1], B[2]]; if (c.etat !== 'selle' && B[1] < .5 && g > .8 && g < 20) this.son.frottement(B, g) })
+    j.cotes.forEach((c, i) => { const m = this.camps[i].m, p = c.pattes as any, ap = p.appui as Map<string, number> | Record<string, number> | number[]; if (m && c.vit > .4 && h > 0) { const lst: [string, number][] = ap instanceof Map ? [...ap] : Object.entries(ap); for (const [q, v] of lst) if (v === 2) { const nom = ['sabotD', 'sabotG', 'sabotAD', 'sabotAG'], n = isNaN(+q) ? 'sabot' + q : nom[+q], k = m.noms.indexOf(n); if (k < 0) continue; const x = m.p[k]; if (!x) continue; this.fx.sabot(x, c.vit, [-Math.sin(c.cap), -Math.cos(c.cap)], mo); this.son.sabot(x, clamp(c.vit / 9, .2, 1), sol, MONTURES[c.eq.espece].masse * c.eq.taille ** 3) } } const K = j as unknown as Joute, P = K.P(c.tronc); this.son.allure(i ? 'adversaire' : 'joueur', P, c.vit, c.eq.espece, clamp(c.vit / 10, 0, 1)); const B = K.P(c.corps[0]), av = this.bassin[i], g = av && h > 0 ? Math.hypot(B[0] - av[0], B[2] - av[2]) / h : 0; this.bassin[i] = [B[0], B[1], B[2]]; if (c.etat !== 'selle' && B[1] < .5 && g > .8 && g < 20) this.son.frottement(B, g) })
   }
-  private anime(j: Joute | Rejeu, h: number) { const J = j as Joute; this.camps.forEach((c, i) => { c.c.boue += (this.salit[i] - c.c.boue) * (this.salit[i] ? .2 : 1) }); J.cotes.forEach((c, i) => { const v = this.camps[i]; if (!v) return; const gd = priseRenes(J, c); v.m.maj(J, c, h, gd, [J.P(c.corps[IO.piedD]), J.P(c.corps[IO.piedG])]); v.c.maj(J, c, h) }) }
+  private anime(j: Joute | Rejeu, h: number) { const J = j as Joute; this.camps.forEach((c, i) => { if (c.c) c.c.boue += (this.salit[i] - c.c.boue) * (this.salit[i] ? .2 : 1) }); J.cotes.forEach((c, i) => { const v = this.camps[i]; if (!v?.c) return; const gd = priseRenes(J, c); v.m.maj(J, c, h, gd, [J.P(c.corps[IO.piedD]), J.P(c.corps[IO.piedG])]); v.c.maj(J, c, h) }) }
   private dessine(h: number, dt = h) {
-    this.anime(this.j, h); this.fx.maj(h); if (this.vr.actif) { this.plan = 'pov'; const c = this.camps[0].c; c.casque.visible = c.col.visible = false; this.pov(dt, h); this.vr.place(c.oeil(this.j, this.j.cotes[0]).p, dt); this.fini(this.im, dt, h, this.camP()); return } if (this.plan === 'intro' && this.phase === 'attente') { this.tPlan += dt; if (this.tPlan > this.dIntro) this.finIntro() } const film = this.phase !== 'atelier' && this.plan !== 'pov', fin = this.phase === 'bilan', dehors = this.dehors && this.aPied && !this.j.cotes[0].duel.mort, pov = this.phase !== 'atelier' && !film && !fin && !dehors, c = this.camps[0].c; c.casque.visible = c.col.visible = !pov; const im = pov ? this.im : this.imCine; if (fin) { this.son.respiration(-1); this.veille(dt) } else if (dehors) this.epaule(dt, h); else if (pov) this.pov(dt, h); else { this.son.respiration(-1); if (film) this.film(dt); else this.vueAtelier(dt) } this.fini(im, dt, h, pov ? this.camP() : this.oc)
+    if (this.attendu && (this.phase !== 'atelier' || this.horsChamp())) this.entre(); this.anime(this.j, h); this.fx.maj(h); if (this.vr.actif) { this.plan = 'pov'; const c = this.camps[0].c; c.casque.visible = c.col.visible = false; this.pov(dt, h); this.vr.place(c.oeil(this.j, this.j.cotes[0]).p, dt); this.fini(this.im, dt, h, this.camP()); return } if (this.plan === 'intro' && this.phase === 'attente') { this.tPlan += dt; if (this.tPlan > this.dIntro) this.finIntro() } const film = this.phase !== 'atelier' && this.plan !== 'pov', fin = this.phase === 'bilan', dehors = this.dehors && this.aPied && !this.j.cotes[0].duel.mort, pov = this.phase !== 'atelier' && !film && !fin && !dehors, c = this.camps[0].c; c.casque.visible = c.col.visible = !pov; const im = pov ? this.im : this.imCine; if (fin) { this.son.respiration(-1); this.veille(dt) } else if (dehors) this.epaule(dt, h); else if (pov) this.pov(dt, h); else { this.son.respiration(-1); if (film) this.film(dt); else this.vueAtelier(dt) } this.fini(im, dt, h, pov ? this.camP() : this.oc)
   }
   private fini(im: Image, dt: number, h: number, foyer: Vector3) { this.cam.updateMatrixWorld(); const [p, q] = this.vr.actif ? this.vr.ecoute() : [this.cam.position, this.cam.quaternion], a = new Vector3(0, 0, -1).applyQuaternion(q), u = new Vector3(0, 1, 0).applyQuaternion(q); this.son.auditeur([p.x, p.y, p.z], [a.x, a.y, a.z], [u.x, u.y, u.z]); this.arene.maj(h, this.t, this.cam, foyer); im.flou.value = clamp(.5 * .0166 / Math.max(.004, dt), .2, .7); if (this.vr.actif) this.vr.rend(); else im.rend() }
   private fo = new Vector3()
@@ -240,7 +265,7 @@ export class Partie {
   }
   private calé = false; private fondu = 0
   /** à l'atelier : 0 montre le joueur, 1 son adversaire, à l'autre bout de la lice */
-  regarde(q: 0 | 1) { const o = this.orbite; if (o.cible === q) return; o.cible = q; o.a = 0; this.ot = 0; this.calé = false; this.fondu = 1; this.aPoser = POSE; this.def.calme() }
+  regarde(q: 0 | 1) { const o = this.orbite; if (q) this.entre(); if (o.cible === q) return; o.cible = q; o.a = 0; this.ot = 0; this.calé = false; this.fondu = 1; this.aPoser = POSE; this.def.calme() }
   private vueAtelier(dt: number) {
     if (!this.calé) { this.calé = true; for (let i = 0; i < 40; i++) this.vueAtelier(.2); this.imCine.noir.value = this.fondu; this.fondu = 0 }
     const lui = this.orbite.cible, f = lui ? 'monture' : this.focus, j = this.j, A = j.cotes[lui], t = f === 'monture' ? j.P(A.tronc) : f === 'arme' ? j.P(A.corps[IO.mainD]) : f === 'ecu' ? j.P(A.ecu) : f === 'casque' ? j.P(A.corps[IO.tete]) : j.P(A.corps[2]), D = { monture: 5.6, armure: 3.1, casque: 1.75, arme: 4.8, ecu: 2.3 }[f] * this.orbite.d / 5.2, o = this.orbite; if (f !== this.fAv) { this.fAv = f; o.a = 0; o.h = { monture: .10, armure: .10, casque: .04, arme: .12, ecu: .10 }[f]; this.ot = 0 } if (!this.glisse) this.ot += dt; const base = { monture: .82, armure: .42, casque: -.46 /* côté écu : la lance ne passe plus devant */, arme: .78, ecu: -.50 }[f] + Math.sin(this.ot * .22) * .20; this.oa += (base - this.oa) * vers(dt, .35); this.oc.lerp(new Vector3(t[0], t[1] + (f === 'monture' ? .12 : f === 'casque' ? .10 : f === 'arme' ? .3 : 0), t[2]), vers(dt, .25)); this.od += (D - this.od) * vers(dt, .25); const ch = Math.cos(o.h), y = Math.max(.35, this.oc.y + Math.sin(o.h) * this.od); const an = this.oa + o.a + lui * Math.PI; this.cam.position.set(this.oc.x + Math.sin(an) * ch * this.od, y, this.oc.z - Math.cos(an) * ch * this.od); this.cam.lookAt(this.oc); this.cam.fov = 34; const w = innerWidth, h = innerHeight; this.cam.setViewOffset(w, h, -this.decale / 2, 0, w, h); this.cam.updateProjectionMatrix(); const im = this.imCine; im.casque.value = 0; im.net.value = this.cam.position.distanceTo(this.oc); im.bokeh.value = 2.2; im.bande.value = 0; im.noir.value *= Math.exp(-dt * 5); im.sonne.value = im.rouge.value = im.buee.value = 0; this.son.casque(0)
