@@ -1,5 +1,5 @@
 // Chaîne d'image : occlusion, anticrénelage temporel, flou de mouvement, profondeur de champ, halo, étalonnage.
-import { AgXToneMapping, BlendMode, HalfFloatType, LinearMipmapLinearFilter, MaterialBlending, NodeMaterial, QuadMesh, RenderPipeline, RenderTarget, type PerspectiveCamera, type Scene, type WebGPURenderer, Vector2, Vector3 } from 'three/webgpu'
+import { AgXToneMapping, BlendMode, HalfFloatType, LinearMipmapLinearFilter, MaterialBlending, NodeMaterial, type Object3D, QuadMesh, RenderPipeline, RenderTarget, type PerspectiveCamera, type Scene, type WebGPURenderer, Vector2, Vector3 } from 'three/webgpu'
 import { taau } from './reconstruction'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
@@ -76,7 +76,7 @@ export class Image {
   /** `prepare` tient à des pièces internes de three : si l'une manque ou a changé de forme, rien ne se prépare et l'adversaire se montre tout de suite, comme avant (tests/temps.test.ts échoue quand three les change) */
   get sait() { return sait(this.r, this.passe) }
   /** demande ensemble les programmes de cette vue pour une scène pas encore montrée ; `suivi` à chacun de prêt. Comme compileAsync de la passe, qui ne dit pas où elle en est */
-  prepare(s: Scene, suivi: () => void): Promise<void> { const { r, passe: p } = this, c = r.getRenderTarget(), m = r.getMRT(); try { p._setupRenderTarget(r); r.setRenderTarget(p.renderTarget); r.setMRT(p.getMRT()); return r.compileAsync(s, p.camera, null, suivi) } finally { r.setRenderTarget(c); r.setMRT(m) } }
+  prepare(s: Object3D, suivi: () => void, /** la scène où `s` entrera */ dans: Scene | null = null): Promise<void> { const { r, passe: p } = this, c = r.getRenderTarget(), m = r.getMRT(); try { p._setupRenderTarget(r); r.setRenderTarget(p.renderTarget); r.setMRT(p.getMRT()); return r.compileAsync(s, p.camera, dans, suivi) } finally { r.setRenderTarget(c); r.setMRT(m) } }
   /** part de la définition à laquelle la scène est calculée ; l'image finale, elle, reste à la taille de l'écran */
   definition(e: number) { this.passe.setResolutionScale(e); this.entree?.setResolutionScale(e); this.eau?.setResolutionScale(e); if (this.creux) this.creux.resolutionScale = this.finCreux * e }
   rend() { this.p.render() }

@@ -13,6 +13,8 @@ export type Emetteur = 'torches' | 'drapeau' | 'foule'
 export interface Son {
   /** À appeler dans le premier geste (clic, touche) : le navigateur refuse le son avant. */
   demarrer(): Promise<void>
+  /** le chargement de fond des sons attend ceci : la ligne sert d'abord à l'adversaire. Un son joué tout de suite est demandé tout de suite. */
+  patience: Promise<unknown>
   /** 0 à 1, modifiables à tout moment. */
   volume: { general: number; effets: number; musique: number; voix: number }
   auditeur(pos: V3, avant: V3, haut: V3): void

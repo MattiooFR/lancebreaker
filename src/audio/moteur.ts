@@ -70,6 +70,7 @@ export class Moteur implements Son {
 
   // ------------------------------------------------------------------ démarrage et graphe
   private lancement: Promise<void> | null = null
+  patience: Promise<unknown> = Promise.resolve()
   demarrer(): Promise<void> {
     const c = this.ctx
     if (c instanceof AudioContext && c.state !== 'running') void c.resume().catch(() => {})
@@ -79,8 +80,8 @@ export class Moteur implements Son {
       await this.brancher(ctx)
       this.horloge = window.setInterval(() => this.avance(), 40)
       document.addEventListener('visibilitychange', () => { if (this.enPause) return; if (document.hidden) void ctx.suspend(); else void ctx.resume() })
-      const charge = () => this.banque.precharger(ctx, [...ESSENTIELS, ...joute(), ...Object.keys(this.banque.fiches).filter(x => !x.startsWith('mus-') && !x.startsWith('amb-') && x !== 'pluie-casque' && !autreLangue(x))])
-      charge(); surLangue(charge)
+      const charge = () => this.patience.then(() => this.banque.precharger(ctx, [...ESSENTIELS, ...joute(), ...Object.keys(this.banque.fiches).filter(x => !x.startsWith('mus-') && !x.startsWith('amb-') && x !== 'pluie-casque' && !autreLangue(x))]))
+      void charge(); surLangue(charge)
     })())
   }
   /** Sert aussi au rendu hors ligne de la page d'essai. */

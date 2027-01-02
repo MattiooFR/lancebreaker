@@ -1,12 +1,12 @@
 // Silhouette d'un cavalier pour les ombres : armure, casque, écu et ferrures de lance allégés et réunis en une seule pièce. Les pièces fines ne sont plus redessinées dans chaque cadre d'ombre (28 dessins par image pour deux cavaliers avant, mesuré le 26/12).
 import { Bone, BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Mesh, MeshBasicNodeMaterial, Skeleton, SkinnedMesh, Vector3 } from 'three/webgpu'
-import { prends } from '../fichiers'
+import { octets } from '../formes'
 import { add, rot, type Q, type V3 } from '../sim/math'
 import { ombreFine, ombreGrosse } from './arene/soleil'
 import { pose, type Squelette } from './modeles'
 const listes = new Map<string, Promise<Uint32Array>>()
 /** triangles de la silhouette d'un modèle (assets-src/outils/silhouettes.mjs) */
-export const silhouette = (nom: string) => { let p = listes.get(nom); if (!p) { p = prends(`modeles/${nom}-ombre.bin`).then(r => r.arrayBuffer()).then(b => new Uint32Array(b)); listes.set(nom, p) } return p }
+export const silhouette = (nom: string) => { let p = listes.get(nom); if (!p) { p = octets(`modeles/${nom}-ombre.bin`).then(b => new Uint32Array(b)); listes.set(nom, p) } return p }
 const nul = new Vector3(0, 0, 0)
 export class Silhouette {
   readonly maille: SkinnedMesh; private ecu = os('ecu'); private lance = os('lance'); private pointe = os('pointe')

@@ -3,6 +3,7 @@ import { Surcot } from './surcot'
 import { type BufferGeometry, Color, Group, LOD, Matrix4, Mesh, Object3D, SkinnedMesh, Sphere, Vector3 } from 'three/webgpu'
 import type { Cote, Joute } from '../sim/joute'
 import { BOUT, TETE, IO } from '../sim/pose'
+import { cede } from '../cede'
 import { add, arc, axe, clamp, cross, dot, irot, len, mix3, mul, norm, qlog, qmul, rot, slerp, smooth, sub, type Q, type V3 } from '../sim/math'
 import { acier, type Acier } from './acier'
 import { dessous, encolure, etoffeDessous, tete } from './acier-corps'
@@ -38,12 +39,12 @@ export class Cavalier {
   static async cree(l: Look) {
     const c = new Cavalier(l), [g, a, gc, ac, ecu, sa, sc] = await Promise.all([geometrie(l.armure, PAR_NOM), acier(l.armure), geometrie(l.casque), acier(l.casque), EcuVue.cree(l), silhouette(l.armure), silhouette(l.casque)]); c.ar = a; c.ca = ac; a.regle(l); ac.regle(l)
     c.sk = new Squelette(NOMS, TETES, g.userData.os); { const p = c.sk.maille(g, a.mat); p.castShadow = false; c.groupe.add(p) } c.casque.matrixAutoUpdate = false; const mc = new Mesh(gc, ac.mat); mc.receiveShadow = true; const loin = new LOD(); loin.addLevel(tete(l.casque), 0).addLevel(new Object3D(), 25) /* au-delà de 25 m, le regard au fond de la fente ne se voit plus */; c.casque.add(mc, loin); c.groupe.add(c.casque)
-    // dessous : gambison et mailles, col de mailles
+    await cede() // dessous : gambison et mailles, col de mailles
     const os = g.userData.os as string[], un = NOMS.every(n => os.includes(n)); c.sd = un ? c.sk : new Squelette(NOMS, TETES); const ord = un ? os : NOMS, et = etoffeDessous(); const cou = encolure(l.armure, l.casque, ord), corps = l.armure === 'mailles' ? null : dessous(l.armure, ord), nc = corps?.index!.count ?? 0, md = c.sd.maille(corps ? enfile(corps, cou) : cou, et); md.castShadow = false /* sous les plaques : l'ombre est déjà la leur */; c.groupe.add(md)
     // une seule pièce ; le col est à la fin de la liste, on l'arrête avant en vue casque
     c.col = { get visible() { return md.geometry.drawRange.count === Infinity }, set visible(v) { md.geometry.setDrawRange(0, v ? Infinity : nc) } }; for (const o of c.groupe.children) if (o instanceof SkinnedMesh) { o.boundingSphere = c.boule; o.frustumCulled = true }
     const ro = new Color(l.capar === 'complet' ? l.c1 : l.robe).multiplyScalar(.6); for (const x of [a, ac]) x.voisin.couleur.value.copy(ro)
-    c.lance = new LanceVue(l); c.groupe.add(c.lance.groupe); c.ecu = ecu; c.groupe.add(ecu.groupe); c.sil = new Silhouette(c.sd, ord, [g, sa], [gc, sc], ecu.silhouette, c.lance.fer?.geometry ?? null, c.lance.casse ? c.lance.long * .6 : 1e3); c.groupe.add(c.sil.maille); c.cimier = faitCimier(l); if (c.cimier) { c.casque.add(c.cimier); await c.cimier.userData.pret; const L: Mesh[] = []; c.cimier.traverse(o => { if ((o as Mesh).isMesh && o.castShadow && !(o as any).isInstancedMesh) L.push(o as Mesh) }); for (const m of L) m.parent!.add(ombreFine(m)) /* de loin, l'ombre des plumes ne se voit pas */ } if (l.surcot) { c.surcot = await Surcot.cree(c, l); c.groupe.add(c.surcot.groupe) } return c
+    await cede(); c.lance = new LanceVue(l); c.groupe.add(c.lance.groupe); c.ecu = ecu; c.groupe.add(ecu.groupe); await cede(); c.sil = new Silhouette(c.sd, ord, [g, sa], [gc, sc], ecu.silhouette, c.lance.fer?.geometry ?? null, c.lance.casse ? c.lance.long * .6 : 1e3); c.groupe.add(c.sil.maille); await cede(); c.cimier = faitCimier(l); if (c.cimier) { c.casque.add(c.cimier); await c.cimier.userData.pret; const L: Mesh[] = []; c.cimier.traverse(o => { if ((o as Mesh).isMesh && o.castShadow && !(o as any).isInstancedMesh) L.push(o as Mesh) }); for (const m of L) m.parent!.add(ombreFine(m)) /* de loin, l'ombre des plumes ne se voit pas */ } if (l.surcot) { c.surcot = await Surcot.cree(c, l); c.groupe.add(c.surcot.groupe) } return c
   }
   // --- à outrance : l'épée, son fourreau, les plaies et les membres qu'on peut perdre
   private arme: { epee: LanceVue; gaine: Group; moignons: Moignons; os: ReturnType<typeof decoupe>[]; corps: { m: any; k: number }[] } | null = null
