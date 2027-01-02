@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Copie de three r188, examples/jsm/tsl/display/TAAUNode.js (licence MIT, © three.js authors). Un seul changement, signalé par « Brise-lance ».
+// Copie de three r188, examples/jsm/tsl/display/TAAUNode.js (licence MIT, © three.js authors). Chaque changement est signalé par « Brise-lance ».
 import { HalfFloatType, Vector2, RenderTarget, RendererUtils, QuadMesh, NodeMaterial, Node, NodeUpdateType, Matrix4 } from 'three/webgpu';
 import { float, Fn, texture, uniform, uv, vec2, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat } from 'three/tsl';
 import { clipAABB, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl/utils/TAAUtils.js';
@@ -249,6 +249,13 @@ class TAAUNode extends Node {
 
 	}
 
+	/** Brise-lance : la prochaine image repart de zéro, sans rien reprendre des précédentes. */
+	oublie() {
+
+		this._oubli = true;
+
+	}
+
 	/**
 	 * Returns the result of the effect as a texture node.
 	 *
@@ -360,10 +367,12 @@ class TAAUNode extends Node {
 		//
 
 		const needsRestart =
+			this._oubli || // Brise-lance
 			this._reprojection.needsHistoryReset() ||
 			this._historyRenderTarget.width !== outputWidth ||
 			this._historyRenderTarget.height !== outputHeight;
 
+		this._oubli = false; // Brise-lance
 		this.setSize( outputWidth, outputHeight );
 
 		// swap history and resolve

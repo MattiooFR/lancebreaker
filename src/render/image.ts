@@ -24,12 +24,13 @@ const cibles = (n: any): RenderTarget[] => [n, n._CoCBlurNode, n._reprojection].
 /** nom de la passe, pour le chronomètre (scripts/postes.mjs) */
 const nomme = (n: any, nom: string) => { if (n.renderTarget) n.renderTarget.texture.name = nom; return n }
 export class Image {
-  flou = uniform(.45); net = uniform(4); bokeh = uniform(0); casque = uniform(0); buee = uniform(0); sonne = uniform(0); rouge = uniform(0); noir = uniform(0); ombres = uniform(new Vector3(1, 1, 1)); hautes = uniform(new Vector3(1, 1, 1)); satur = uniform(1.05); contr = uniform(1.10); fente = uniform(1); /** hauteur de l'œil dans l'ouverture */ milieu = uniform(.535); fermee = uniform(1); private p: RenderPipeline; private passe: any; private entree: any = null; /** les étapes qui gardent des images sur la carte graphique */ private etapes: any[] = []; private creux: any = null; bande = uniform(0); bouge = uniform(new Vector2()); genre = uniform(0)
-  constructor(private r: WebGPURenderer, scene: Scene, cam: PerspectiveCamera, q: Qualite, champ = false, arene: Arene | null = null) {
-    r.toneMapping = AgXToneMapping; const etape = (n: any) => { this.etapes.push(n); return n }, texture = (n: any, nom: string) => nomme(etape(T.convertToTexture(n)), nom), fer = tole(r), ps = etape(pass(scene, cam)); ps.setMRT((mrt({ output, normal: packNormalToRGB(normalView), velocity }) as any).setBlendMode('normal', new (BlendMode as any)(MaterialBlending)).setBlendMode('velocity', new (BlendMode as any)(MaterialBlending))); const c = ps.getTextureNode('output'), d = ps.getTextureNode('depth'), n = ps.getTextureNode('normal'), v = ps.getTextureNode('velocity')
+  flou = uniform(.45); net = uniform(4); bokeh = uniform(0); casque = uniform(0); buee = uniform(0); sonne = uniform(0); rouge = uniform(0); noir = uniform(0); ombres = uniform(new Vector3(1, 1, 1)); hautes = uniform(new Vector3(1, 1, 1)); satur = uniform(1.05); contr = uniform(1.10); fente = uniform(1); /** hauteur de l'œil dans l'ouverture */ milieu = uniform(.535); fermee = uniform(1); private p: RenderPipeline; private passe: any; private entree: any = null; private lisse: any; /** les étapes qui gardent des images sur la carte graphique */ private etapes: any[] = []; private creux: any = null; bande = uniform(0); bouge = uniform(new Vector2()); genre = uniform(0)
+  /** `soeur` : autre finition de la même scène, jamais affichée en même temps ; les deux partagent le dessin de la scène, donc ses programmes et sa mémoire graphique */
+  constructor(private r: WebGPURenderer, scene: Scene, cam: PerspectiveCamera, q: Qualite, champ = false, arene: Arene | null = null, soeur: Image | null = null) {
+    r.toneMapping = AgXToneMapping; const etape = (n: any) => { n.vues = (n.vues ?? 0) + 1; this.etapes.push(n); return n }, texture = (n: any, nom: string) => nomme(etape(T.convertToTexture(n)), nom), fer = tole(r), ps = etape(soeur?.passe ?? pass(scene, cam)); if (!soeur) ps.setMRT((mrt({ output, normal: packNormalToRGB(normalView), velocity }) as any).setBlendMode('normal', new (BlendMode as any)(MaterialBlending)).setBlendMode('velocity', new (BlendMode as any)(MaterialBlending))); const c = ps.getTextureNode('output'), d = ps.getTextureNode('depth'), n = ps.getTextureNode('normal'), v = ps.getTextureNode('velocity')
     let x: any = c; const N = sample((u: any) => unpackRGBToNormal(n.sample(u)))
     if (q !== 'fluide') { const a = this.creux = etape(ao(d, N, cam)); a.resolutionScale = .5; a.radius.value = .5; a.scale.value = 1.15; a.samples.value = q === 'cinema' ? 16 : 10; const o = mix(a.getTextureNode().r.mul(.8).add(.2), 1, smoothstep(30, 70, ps.getViewZNode().negate())); x = vec4(c.rgb.mul(vec3(o)), 1) }
-    const entree = texture(x, 'avant-lissage'); this.passe = ps; this.entree = entree.isRTTNode ? entree : null; x = etape(taau(entree, d, v, cam)); if (arene?.compose) x = arene.compose(x, d, cam, etape); const net = x
+    const entree = texture(x, 'avant-lissage'); this.passe = ps; this.entree = entree.isRTTNode ? entree : null; x = this.lisse = etape(taau(entree, d, v, cam)); if (arene?.compose) x = arene.compose(x, d, cam, etape); const net = x
     if (champ) { x = etape(dof(x, ps.getViewZNode(), this.net, float(2.6), this.bokeh)); etape(x.textureNode) /* sa copie de l'image */ }
     // flou de mouvement qui respecte les plans : un objet rapide bave sur ce qui est derrière lui, jamais l'inverse
     let allant: any = float(0)
@@ -72,6 +73,10 @@ export class Image {
   /** part de la définition à laquelle la scène est calculée ; l'image finale, elle, reste à la taille de l'écran */
   definition(e: number) { this.passe.setResolutionScale(e); this.entree?.setResolutionScale(e); if (this.creux) this.creux.resolutionScale = .5 * e }
   rend() { this.p.render() }
-  /** cette chaîne ne sert plus : rend ses images à la carte graphique. Ses programmes restent, ils resserviront si le joueur revient à cette qualité */
-  libere() { for (const e of this.etapes) for (const c of cibles(e)) c.dispose() }
+  /** cette chaîne ne sert plus : rend ses images à la carte graphique, sauf celles qu'une autre vue partage encore. Ses programmes restent, ils resserviront si le joueur revient à cette qualité */
+  libere() { for (const e of this.etapes.splice(0)) if (!--e.vues) for (const c of cibles(e)) c.dispose() }
+  /** la prochaine image ne se mélange pas aux précédentes */
+  oublie() { this.lisse.oublie() }
+  /** rend à la carte graphique les grandes images propres à cette finition, pas celles de la scène, partagées. Les programmes restent, et three refait les images seul au prochain dessin, comme quand la fenêtre change de taille. */
+  range() { for (const e of this.etapes) if (e !== this.passe) for (const c of cibles(e)) c.dispose(); this.oublie() }
 }
