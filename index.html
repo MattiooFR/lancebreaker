@@ -7,7 +7,7 @@
 (function () {
   var pause = 250, plusTard = function (f) { pause = Math.min(pause * 2, 5000); setTimeout(f, pause) }
   function encore() { // rien n'a démarré : dès que le programme répond, la page repart
-    Promise.all([].map.call(document.querySelectorAll('script[type=module],link[rel=modulepreload]'), function (x) { return fetch(x.src || x.href).then(function (r) { if (!r.ok) throw r.status; return r.blob() }) })).then(function () { location.reload() }, function () {
+    Promise.all([].map.call(document.querySelectorAll('script[type=module][src],link[rel=modulepreload]'), function (x) { return fetch(x.src || x.href).then(function (r) { if (!r.ok) throw r.status; return r.blob() }) })).then(function () { location.reload() }, function () {
       if (pause > 1000) document.body.textContent = 'Connexion difficile. Le chargement reprendra tout seul. / Connection trouble. Loading will resume by itself.'
       plusTard(encore)
     })
