@@ -36,6 +36,12 @@ async function pinceau(l: Look): Promise<(g: CanvasRenderingContext2D, x: number
 export async function blason(l: Look, w = 1024, h = 1024): Promise<HTMLCanvasElement> {
   const pose = await pinceau(l), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; champ(g, w, h, l.partition, l.c1, l.c2); pose(g, w / 2, h * .47, w * .74, true); return c
 }
+/** écu d'un adversaire au menu, cerné de clair. Le jeu montre l'image toute faite public/etoffes/ecus.png : après une retouche ici, la refaire avec scripts/ecus.mjs */
+export const ECUSSON = [112, 134] as const
+export async function ecusson(l: Look): Promise<HTMLCanvasElement> {
+  const [w, h] = ECUSSON, c = await blason(l.c2 === l.c3 ? { ...l, partition: 'plein' } /* sinon la figure se perd dans la deuxième couleur */ : l, w, h), o = document.createElement('canvas'), g = o.getContext('2d')!; o.width = w; o.height = h; const m = 4, x = w - m, y = h - m
+  g.beginPath(); g.moveTo(m, m); g.quadraticCurveTo(w / 2, m + 9, x, m); g.lineTo(x, h * .46); g.quadraticCurveTo(x, h * .82, w / 2, y); g.quadraticCurveTo(m, h * .82, m, h * .46); g.closePath(); g.save(); g.clip(); g.drawImage(c, 0, 0); g.restore(); g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#c9c3b8'; g.stroke(); return o
+}
 /** étoffe : champ répété et petits meubles semés */
 export async function etoffe(l: Look, w = 2048, h = 1024): Promise<HTMLCanvasElement> {
   const pose = await pinceau(l), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!, n = 4, e = w / n

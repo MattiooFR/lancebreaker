@@ -19,21 +19,24 @@ function tole(r: WebGPURenderer): RenderTarget {
   m.fragmentNode = vec4(bosse(q.add(vec2(.003, 0))).sub(h0).div(.003), bosse(q.add(vec2(0, .003))).sub(h0).div(.003), T.mx_fractal_noise_float(vec3(q.mul(9), 4), 3), T.mx_fractal_noise_float(vec3(q.mul(34), 3), 2)); rt.texture.name = 'tole'
   const av = r.getRenderTarget(); r.setRenderTarget(rt); new QuadMesh(m).render(r); r.setRenderTarget(av); m.dispose(); toles.set(r, rt); return rt
 }
+/** les images que tient une étape, celles de son flou et de sa mémoire comprises */
+const cibles = (n: any): RenderTarget[] => [n, n._CoCBlurNode, n._reprojection].flatMap(o => o ? Object.values(o).flat().filter((x: any) => x?.isRenderTarget) as RenderTarget[] : [])
 /** nom de la passe, pour le chronomètre (scripts/postes.mjs) */
 const nomme = (n: any, nom: string) => { if (n.renderTarget) n.renderTarget.texture.name = nom; return n }
 export const sait = (r: any, passe: any) => { const f = (o: any, g: string, n: number) => typeof o?.[g] === 'function' && o[g].length === n; return r._precompilationState === null && f(r, 'compileAsync', 2) && f(r.lighting, 'getNode', 1) && f(passe, '_setupRenderTarget', 1) && f(passe, 'getMRT', 0) }
 export class Image {
-  flou = uniform(.45); net = uniform(4); bokeh = uniform(0); casque = uniform(0); buee = uniform(0); sonne = uniform(0); rouge = uniform(0); noir = uniform(0); ombres = uniform(new Vector3(1, 1, 1)); hautes = uniform(new Vector3(1, 1, 1)); satur = uniform(1.05); contr = uniform(1.10); fente = uniform(1); /** hauteur de l'œil dans l'ouverture */ milieu = uniform(.535); fermee = uniform(1); private p: RenderPipeline; private passe: any; private entree: any = null; private creux: any = null; bande = uniform(0); bouge = uniform(new Vector2()); genre = uniform(0)
-  constructor(private r: WebGPURenderer, scene: Scene, cam: PerspectiveCamera, q: Qualite, champ = false, arene: Arene | null = null) {
-    r.toneMapping = AgXToneMapping; const fer = tole(r), ps = pass(scene, cam); ps.setMRT((mrt({ output, normal: packNormalToRGB(normalView), velocity }) as any).setBlendMode('normal', new (BlendMode as any)(MaterialBlending)).setBlendMode('velocity', new (BlendMode as any)(MaterialBlending))); const c = ps.getTextureNode('output'), d = ps.getTextureNode('depth'), n = ps.getTextureNode('normal'), v = ps.getTextureNode('velocity')
+  flou = uniform(.45); net = uniform(4); bokeh = uniform(0); casque = uniform(0); buee = uniform(0); sonne = uniform(0); rouge = uniform(0); noir = uniform(0); ombres = uniform(new Vector3(1, 1, 1)); hautes = uniform(new Vector3(1, 1, 1)); satur = uniform(1.05); contr = uniform(1.10); fente = uniform(1); /** hauteur de l'œil dans l'ouverture */ milieu = uniform(.535); fermee = uniform(1); private p: RenderPipeline; private passe: any; private entree: any = null; private lisse: any; /** les étapes qui gardent des images sur la carte graphique */ private etapes: any[] = []; private creux: any = null; bande = uniform(0); bouge = uniform(new Vector2()); genre = uniform(0)
+  /** `soeur` : autre finition de la même scène, jamais affichée en même temps ; les deux partagent le dessin de la scène, donc ses programmes et sa mémoire graphique */
+  constructor(private r: WebGPURenderer, scene: Scene, cam: PerspectiveCamera, q: Qualite, champ = false, arene: Arene | null = null, soeur: Image | null = null) {
+    r.toneMapping = AgXToneMapping; const etape = (n: any) => { n.vues = (n.vues ?? 0) + 1; this.etapes.push(n); return n }, texture = (n: any, nom: string) => nomme(etape(T.convertToTexture(n)), nom), fer = tole(r), ps = etape(soeur?.passe ?? pass(scene, cam)); if (!soeur) ps.setMRT((mrt({ output, normal: packNormalToRGB(normalView), velocity }) as any).setBlendMode('normal', new (BlendMode as any)(MaterialBlending)).setBlendMode('velocity', new (BlendMode as any)(MaterialBlending))); const c = ps.getTextureNode('output'), d = ps.getTextureNode('depth'), n = ps.getTextureNode('normal'), v = ps.getTextureNode('velocity')
     let x: any = c; const N = sample((u: any) => unpackRGBToNormal(n.sample(u)))
-    if (q !== 'fluide') { const a = this.creux = ao(d, N, cam) as any; a.resolutionScale = .5; a.radius.value = .5; a.scale.value = 1.15; a.samples.value = q === 'cinema' ? 16 : 10; const o = mix(a.getTextureNode().r.mul(.8).add(.2), 1, smoothstep(30, 70, ps.getViewZNode().negate())); x = vec4(c.rgb.mul(vec3(o)), 1) }
-    const entree = nomme(T.convertToTexture(x), 'avant-lissage'); this.passe = ps; this.entree = entree.isRTTNode ? entree : null; x = taau(entree, d, v, cam); if (arene?.compose) x = arene.compose(x, d, cam); const net = x
-    if (champ) x = dof(x, ps.getViewZNode(), this.net, float(2.6), this.bokeh)
+    if (q !== 'fluide') { const a = this.creux = etape(ao(d, N, cam)); a.resolutionScale = .5; a.radius.value = .5; a.scale.value = 1.15; a.samples.value = q === 'cinema' ? 16 : 10; const o = mix(a.getTextureNode().r.mul(.8).add(.2), 1, smoothstep(30, 70, ps.getViewZNode().negate())); x = vec4(c.rgb.mul(vec3(o)), 1) }
+    const entree = texture(x, 'avant-lissage'); this.passe = ps; this.entree = entree.isRTTNode ? entree : null; x = this.lisse = etape(taau(entree, d, v, cam)); if (arene?.compose) x = arene.compose(x, d, cam, etape); const net = x
+    if (champ) { x = etape(dof(x, ps.getViewZNode(), this.net, float(2.6), this.bokeh)); etape(x.textureNode) /* sa copie de l'image */ }
     // flou de mouvement qui respecte les plans : un objet rapide bave sur ce qui est derrière lui, jamais l'inverse
     let allant: any = float(0)
     if (q !== 'fluide') {
-      const src = nomme(T.convertToTexture(x), 'avant-flou'), nb = q === 'cinema' ? 13 : 7, px = T.screenSize, P = ps as any
+      const src = texture(x, 'avant-flou'), nb = q === 'cinema' ? 13 : 7, px = T.screenSize, P = ps as any
       const vite = (u: any) => { const w = v.sample(u).xy.mul(this.flou).mul(vec2(.5, -.5)).mul(px), l = length(w); return w.mul(min(1, float(.040).mul(px.x).div(max(l, 1e-3)))) }, loin = (u: any) => T.perspectiveDepthToViewZ(d.sample(u), P._cameraNear, P._cameraFar).negate()
       const plus = Fn(() => { const m = vite(uv()).toVar(), g = interleavedGradientNoise(screenCoordinate.xy.add(17)).mul(.785); for (const [n, R] of [[4, .005], [4, .014]] as const) for (let i = 0; i < n; i++) { const an = g.add(i * Math.PI * 2 / n + (R > .01 ? .785 : 0)), w = vite(uv().add(vec2(T.cos(an), T.sin(an).mul(px.x.div(px.y))).mul(R))).toVar(); T.If(dot(w, w).greaterThan(dot(m, m).mul(1.1)), () => { m.assign(w) }) } return m })()
       const fl = Fn(() => {
@@ -43,9 +46,9 @@ export class Image {
           const t = float(i).add(.5).add(j.mul(.9)).div(nb).sub(.5), o = m.mul(t), u = uv().add(o.div(px)).clamp(.0005, .9995), D = T.abs(t).mul(lm), vs = length(vite(u)).mul(.5).add(.6), dz = zc.sub(loin(u)).div(ext), dev = clamp(dz.add(.5), 0, 1), der = clamp(float(.5).sub(dz), 0, 1)
           const cone = (r: any) => clamp(float(1).sub(D.div(r)), 0, 1), cyl = (r: any) => float(1).sub(smoothstep(r.mul(.9), r.mul(1.1), D)), w = dev.mul(cone(vs)).add(der.mul(cone(vc))).add(cyl(vs).mul(cyl(vc)).mul(2)).toVar(); poids.addAssign(w); s.addAssign(src.sample(u).rgb.mul(w))
         }); sort.assign(vec4(s.div(poids), smoothstep(1, 9, lm))) }); return sort })
-      const r2 = nomme(T.convertToTexture(fl()), 'flou'); x = vec4(r2.rgb, 1); allant = r2.a
+      const r2 = texture(fl(), 'flou'); x = vec4(r2.rgb, 1); allant = r2.a
     }
-    void net; const net2 = nomme(T.convertToTexture(x), 'lueur'), b = bloom(net2, .16, .7, .9) as any; let k = x.rgb.add(b.rgb)
+    void net; const net2 = texture(x, 'lueur'), b = etape(bloom(net2, .16, .7, .9)); let k = x.rgb.add(b.rgb)
     // étalonnage en lumière linéaire, avant la courbe
     const l = dot(k, vec3(.2126, .7152, .0722)); k = mix(vec3(l), k, this.satur.mul(float(1).sub(this.sonne.mul(.65)))); const t = smoothstep(.02, .9, l); k = k.mul(mix(this.ombres, this.hautes, t)); k = k.div(.18).max(0).pow(this.contr).mul(.18)
     let y = renderOutput(vec4(k, 1)).rgb; const u = uv(), e = u.sub(.5).mul(vec2(T.screenSize.x.div(T.screenSize.y), 1)), rr = length(e)
@@ -65,7 +68,7 @@ export class Image {
     const dedans = renderOutput(vec4(fond.mul(la.mul(pr.mul(.82).add(.030))).add(la.mul(levre).mul(.30)), 1)).rgb; return dedans }
     y = Fn(() => { const net1 = vec3(net0).toVar(), voile = float(1).sub(clamp(vu.add(trou.mul(.85)), 0, 1)).mul(this.casque.mul(this.fermee)).toVar(); T.If(voile.greaterThan(.002), () => { net1.assign(mix(net1, tolerie(), voile)) }); return net1 })()
     const bu = Fn(() => { const b = float(0).toVar(); T.If(this.buee.greaterThan(.001), () => { b.assign(smoothstep(.1, .75, T.mx_fractal_noise_float(vec3(e.mul(3), time.mul(.05)), 3).mul(.4).add(.45).sub(ec.mul(.9)))) }); return b })().mul(this.buee).mul(mix(1, vu, this.casque.mul(this.fermee))); y = mix(y, vec3(.55, .57, .6).mul(.75), bu.mul(.55)); y = mix(y, y.mul(vec3(1.15, .35, .3)), this.rouge.mul(smoothstep(.25, .85, rr))); y = y.mul(float(1).sub(this.noir)); y = y.mul(T.step(this.bande, min(u.y, u.y.oneMinus())))
-    void max; const p = this.p = new RenderPipeline(r); p.outputColorTransform = false; p.outputNode = q === 'fluide' ? vec4(y, 1) : sharpen(nomme(T.convertToTexture(vec4(y, 1)), 'finition'), mix(float(.75), 2, allant), true as any)
+    void max; const p = this.p = new RenderPipeline(r); p.outputColorTransform = false; p.outputNode = q === 'fluide' ? vec4(y, 1) : etape(sharpen(texture(vec4(y, 1), 'finition'), mix(float(.75), 2, allant), true as any))
   }
   regle(a: Arene) { this.r.toneMappingExposure = a.reglages.exposition; const t = a.reglages.teinte; (this.ombres.value as Vector3).set(...t.ombres); (this.hautes.value as Vector3).set(...t.hautes); this.satur.value = t.saturation; this.contr.value = t.contraste }
   /** `prepare` tient à des pièces internes de three : si l'une manque ou a changé de forme, rien ne se prépare et l'adversaire se montre tout de suite, comme avant (tests/temps.test.ts échoue quand three les change) */
@@ -75,4 +78,12 @@ export class Image {
   /** part de la définition à laquelle la scène est calculée ; l'image finale, elle, reste à la taille de l'écran */
   definition(e: number) { this.passe.setResolutionScale(e); this.entree?.setResolutionScale(e); if (this.creux) this.creux.resolutionScale = .5 * e }
   rend() { this.p.render() }
+  /** cette chaîne ne sert plus : rend ses images à la carte graphique, sauf celles qu'une autre vue partage encore. Ses programmes restent, ils resserviront si le joueur revient à cette qualité. `apres` : un adversaire se prépare avec le dessin de la scène de cette chaîne, rendu seulement ensuite ; plus tôt, la carte refuserait les programmes encore à demander */
+  libere(apres: Promise<unknown> | null = null) {
+    for (const e of this.etapes.splice(0)) if (!--e.vues) { const rend = () => { for (const c of cibles(e)) c.dispose() }; if (apres && e === this.passe) void apres.then(rend); else rend() }
+  }
+  /** la prochaine image ne se mélange pas aux précédentes */
+  oublie() { this.lisse.oublie() }
+  /** rend à la carte graphique les grandes images propres à cette finition, pas celles de la scène, partagées. Les programmes restent, et three refait les images seul au prochain dessin, comme quand la fenêtre change de taille. */
+  range() { for (const e of this.etapes) if (e !== this.passe) for (const c of cibles(e)) c.dispose(); this.oublie() }
 }

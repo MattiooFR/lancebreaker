@@ -46,7 +46,7 @@ export interface Arene {
    * `x = arene.compose(x, passe.getTextureNode('depth'), camera)`. Sans cet appel, elles restent dans la scène principale (et le TRAA les efface presque).
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  compose(image: any, profondeur: any, camera: Camera): any
+  compose(image: any, profondeur: any, camera: Camera, /** reçoit la passe créée, pour la rendre plus tard */ etape?: (n: any) => any): any
   spectateurs: number
   liberer(): void
 }
@@ -125,7 +125,7 @@ export async function creerArene(renderer: WebGPURenderer, scene: Scene, ambianc
     },
     passage(o) { ouvert.value = o ? 1 : 0; lices.visible = o; ombre.rafraichir() },
     exciter(n) { visee = Math.min(1, Math.max(0, n)) },
-    compose: (i, d, c) => particules.compose(i, d, c),
+    compose: (i, d, c, e) => particules.compose(i, d, c, e),
     hauteur: (x, z) => sol.hauteur(x, z),
     couleurs(j, a) { [...j, ...a].forEach((s, i) => (U.maisons.array[i] as Color).setStyle(s)) },
     liberer() { scene.remove(groupe); sol.libere(); foule.libere(); lointain.libere(); particules.libere(); atmosphere.libere(); ombre.dispose(); jeter.forEach((x) => x.dispose()) },

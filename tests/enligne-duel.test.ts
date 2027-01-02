@@ -1,5 +1,6 @@
-// Duel en ligne sur une bonne ligne, puis une coupure : le combat est le même des deux côtés, et il attend celui qui se tait.
+// Duel en ligne sur une bonne ligne, puis une coupure, puis un trajet qui s'allonge : le combat est le même des deux côtés, et il attend celui qui se tait.
 import { expect, it } from 'vitest'
-import { demi, duel, loin, verifie } from './reseau'
+import { demi, duel, faits, loin, verifie } from './reseau'
 it('bonne ligne : même mort, mêmes faits, dans le même ordre', () => verifie('bonne ligne', 1, { trajet: 15, gigue: 5, perte: 0 }), 90000)
 it('coupure de trois secondes : le combat attend, puis reprend', () => { const { H, I, attente, t } = duel(2, 30, { trajet: 20, gigue: 5, perte: 0 }, 8, s => s > 2 && s < 5); expect(attente).toBeGreaterThan(60); expect(attente).toBeLessThan(110); expect(H.t).toBeLessThan(t - 1.2); expect(loin(demi(H.P(H.cotes[0].corps[0])), I.P(I.cotes[1].corps[0]))).toBeLessThan(1.2); H.libere(); I.libere() }, 40000)
+it('trajet allongé de 400 ms au milieu du combat à pied : l’invité voit la même fin', () => { const { H, I, arret, recule } = duel(1, 7, { trajet: s => s > 5 ? 415 : 15, gigue: 5, perte: 0 }, 90, undefined, true), morts = H.cotes.map(c => c.duel.mort), fi = faits(I.evts, 1); expect(morts.filter(Boolean).length, 'un mort').toBe(1); expect(I.cotes.map(c => c.duel.mort)).toEqual([morts[1], morts[0]]); expect(fi.length).toBeGreaterThan(8); expect(fi).toEqual(faits(H.evts, 0).slice(0, fi.length)); expect(arret, 'arrêt de l’image').toBeLessThan(460); expect(recule).toBe(0); H.libere(); I.libere() }, 90000)
